@@ -6,21 +6,18 @@ import { kwz_colors, kwz_paper_index, nearest_color } from './flipnote/color'
 import { hex_rgb } from './lib'
 import { tr } from './lang'
 
-// うごメモ3Dの普通ふでばこは1枚の紙として描く。作品ヘッダの bit4 が立っていれば上級ふでばこ。
 export const kwz_flag_advanced = 0x10
 
 export function mode_one_sheet(doc: { mode: number, meta: { flags: number } }): number {
   return doc.mode === mode_3_d && !(doc.meta.flags & kwz_flag_advanced) ? 1 : 0
 }
 
-// 普通ふでばこでは色で描くレイヤーが決まる。実機のサンプルメモと同じく A 白/黒、B 青/赤、C 黄/緑。
 const sheet_layers = [1, 1, 2, 3, 3, 2]
 
 export function sheet_layer(color: string): number {
   return sheet_layers[kwz_paper_index(color)] || 1
 }
 
-// 1点の色から、普通ふでばこで入るレイヤーと実機の色 (kwz の色番号) を返す。
 export function sheet_slot(r: number, g: number, b: number): [number, number] {
   const color = nearest_color(r, g, b, kwz_colors)
   return [sheet_layers[color], color]
@@ -30,6 +27,12 @@ export function mode_canvas(mode: number): { w: number, h: number, ratio: string
   if (mode === mode_dsi) return { w: 256, h: 192, ratio: '4:3', res: 'dsi' }
   if (mode === mode_3_d) return { w: kwz_canvas_w, h: kwz_canvas_h, ratio: '4:3', res: '3ds' }
   return { w: 512, h: 288, ratio: '16:9', res: 'low' }
+}
+
+export function mode_of_res(res: string): number {
+  if (res === 'dsi') return mode_dsi
+  if (res === '3ds') return mode_3_d
+  return mode_normal
 }
 
 export function mode_frame_limit(mode: number): number {

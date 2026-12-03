@@ -181,7 +181,6 @@ export function keydown(e: KeyboardEvent): void {
   }
 }
 
-// コマ全体をうごかしているあいだのキー。Enter で確定、Esc・Ctrl+Z で取り消し、矢印で少しずつ移動。
 function frame_move_key(e: KeyboardEvent): void {
   const k = e.key
   if (k === 'Enter') {

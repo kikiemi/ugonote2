@@ -1,18 +1,11 @@
-// 指でなぞったみちすじ。点を等間隔にならべなおし、指のふるえをならす。
 
-// xs, ys は 1 点ずつの位置、turns は最初の向きから回った角度。len は長さ。
 export type path_t = { xs: Float32Array, ys: Float32Array, turns: Float32Array, len: number }
 
-// ならす回数。
 const calm_rounds = 24
-// 向きをはかるときに見る前後の点の数。
 const turn_reach = 6
-// 穴のまわりがこの割合より描かれていれば、まわりの色でうめる。
 const hole_closed = 0.75
-// これより濃い点を、描かれた点として数える。
 const hole_ink = 128
 
-// 点の列を、間隔 1 にならべなおす。
 function points_even(src: readonly number[]): number[] {
   const out = [src[0], src[1]]
   let left = 1
@@ -34,7 +27,6 @@ function points_even(src: readonly number[]): number[] {
   return out
 }
 
-// 両端を動かさずに、となりの点となじませる。
 function points_calm(pts: number[]): void {
   const n = pts.length >> 1
   for (let round = 0; round < calm_rounds; round++) {
@@ -51,7 +43,6 @@ function points_calm(pts: number[]): void {
   }
 }
 
-// points は x, y のならび。短すぎれば null。
 export function path_make(points: readonly number[]): path_t | null {
   if (points.length < 4) return null
   const calm = points_even(points)
@@ -80,7 +71,6 @@ export function path_make(points: readonly number[]): path_t | null {
   return { xs, ys, turns, len: n - 1 }
 }
 
-// みちすじの u (0 から 1) の所。out は [動いた x, 動いた y, 回った角度]。
 export function path_at(p: path_t, u: number, out: number[]): void {
   const at = Math.max(0, Math.min(1, u)) * p.len
   const i = Math.min(Math.floor(at), p.len - 1)
@@ -90,7 +80,6 @@ export function path_at(p: path_t, u: number, out: number[]): void {
   out[2] = p.turns[i] + (p.turns[i + 1] - p.turns[i]) * t
 }
 
-// i の上下左右の点を順に呼ぶ。
 function near_each(i: number, w: number, n: number, f: (near: number) => void): void {
   const x = i % w
   if (x > 0) f(i - 1)
@@ -99,7 +88,6 @@ function near_each(i: number, w: number, n: number, f: (near: number) => void): 
   if (i + w < n) f(i + w)
 }
 
-// 穴のかたまりを、まわりに近い色でうめる。まわりが空いていれば透明のままにする。
 function hole_patch(px: Uint32Array, open: Uint8Array, list: Int32Array, count: number, w: number, front: Int32Array): void {
   const n = px.length
   const rim_seen = new Set<number>()
@@ -129,7 +117,6 @@ function hole_patch(px: Uint32Array, open: Uint8Array, list: Int32Array, count: 
   }
 }
 
-// hole の点 (ふちを 1 点広げる) を消して、まわりが描かれていれば同じ色でうめる。
 export function hole_fill(px: Uint32Array, hole: Uint8Array, w: number): void {
   const n = px.length
   const open = new Uint8Array(n)

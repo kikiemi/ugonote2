@@ -1,7 +1,9 @@
 import { report_warning } from '../diagnostics'
 import { esc, ic, pressed, query, toast } from '../dom'
-import { aspects, paper_std, resos, reso_size } from '../h'
+import { aspects, mode_dsi, mode_normal, resos, reso_size } from '../h'
 import { clamp } from '../lib'
+import { tr } from '../lang'
+import { mode_of_res, mode_paper_opts } from '../mode'
 import { store_delete, store_list, store_load_key, store_save_slot } from '../persist'
 import { sfx_play } from '../snd'
 import { dispatch } from '../state/commands/index'
@@ -105,6 +107,14 @@ export function fixed_4_3_res(res: string): number {
   return res === 'dsi' || res === '3ds' ? 1 : 0
 }
 
+function new_papers_html(papers: string[]): string {
+  let html = ''
+  for (let i = 0; i < papers.length; i++) {
+    html += '<button class="new_paper" data-p="' + papers[i] + '" aria-label="紙の色 ' + (i + 1) + ' ' + papers[i] + '" aria-pressed="false" style="background:' + papers[i] + '"></button>'
+  }
+  return html
+}
+
 export function modal_new(start_free = false, on_done?: () => void): void {
   let ratio = st().doc.mode === 1 ? st().doc.ratio : '16:9'
   if (ratio === 'free') ratio = '16:9'
@@ -114,7 +124,7 @@ export function modal_new(start_free = false, on_done?: () => void): void {
   const dimensions = () => ratio === 'free' ? { w: clamp(Math.round(innerWidth), 16, 4096), h: clamp(Math.round(innerHeight), 16, 4096) } : reso_size(ratio, res)
   let ratios = ''
   let qualities = ''
-  let papers = ''
+  let paper_mode = mode_normal
   for (let i = 0; i < aspects.length; i++) {
     const name = aspects[i].name
     const parts = name.split(':')
@@ -126,22 +136,26 @@ export function modal_new(start_free = false, on_done?: () => void): void {
   for (let i = 0; i < resos.length; i++) {
     qualities += '<button class="new_resolution" data-q="' + resos[i].id + '" aria-pressed="false">' + resos[i].label + '</button>'
   }
-  for (let i = 0; i < paper_std.length; i++) {
-    papers += '<button class="new_paper" data-p="' + paper_std[i] + '" aria-label="紙の色 ' + (i + 1) + ' ' + paper_std[i] + '" aria-pressed="false" style="background:' + paper_std[i] + '"></button>'
-  }
   const box = modal_open(
     '<div class="new_note_head"><div class="mhead">' + ic('file') + '<span>新しい作品</span></div></div>' +
     '<div class="new_note_body"><label class="new_note_label" for="m_new_name">作品のなまえ</label><input id="m_new_name" class="mtxt" maxlength="40" placeholder="なまえは、あとからでもOK">' +
     '<div class="msub">紙のかたち</div><div id="m_r" class="new_ratios">' + ratios +
     '<button class="new_ratio new_free" data-r="free" aria-pressed="false">' + ic('fit') + '<span><b>画面全体</b><small>フリーサイズ</small></span></button></div>' +
     '<div id="m_quality"><div class="new_quality_head"><span class="msub">絵の大きさ</span><small id="m_size_note"></small></div><div id="m_q" class="new_resolutions">' + qualities + '</div></div>' +
-    '<div class="msub">紙の色</div><div id="m_p" class="new_papers">' + papers + '</div>' +
+    '<div class="msub">紙の色</div><div id="m_p" class="new_papers">' + new_papers_html(mode_paper_opts(paper_mode)) + '</div>' +
     (on_done ? '' : '<p class="new_note_notice">自動保存は新しい作品に切り替わります。<br>今の作品を残す場合は、先に保存してください。</p>') + '</div>' +
     '<div class="new_note_actions"><button class="pbtn" id="m_no">やめる</button><button class="pbtn primary" id="m_ok">つくる</button></div>', 1
   )
   if (on_done) modal_set_cleanup(on_done)
   box.classList.add('new_note_dialog')
   const paint = (): void => {
+    const mode = ratio === 'free' ? mode_normal : mode_of_res(res)
+    if (mode !== paper_mode) {
+      paper_mode = mode
+      const papers = mode_paper_opts(mode)
+      query(box, '#m_p').innerHTML = new_papers_html(papers)
+      if (!papers.some(c => c.toUpperCase() === paper.toUpperCase())) paper = papers[0]
+    }
     const buttons = box.querySelectorAll<HTMLElement>('[data-r],[data-q],[data-p]')
     for (let i = 0; i < buttons.length; i++) {
       const button = buttons[i]
@@ -150,7 +164,7 @@ export function modal_new(start_free = false, on_done?: () => void): void {
     }
     query(box, '#m_quality').hidden = ratio === 'free'
     const sz = dimensions()
-    query(box, '#m_size_note').textContent = sz.w + ' × ' + sz.h + ' px'
+    query(box, '#m_size_note').textContent = sz.w + ' × ' + sz.h + ' px' + (mode === mode_normal ? '' : ' ・ ' + tr(mode === mode_dsi ? 'うごメモモード' : 'うごメモ3Dモード'))
   }
   paint()
   box.addEventListener('click', e => {

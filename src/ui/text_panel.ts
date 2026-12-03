@@ -8,7 +8,6 @@ import { modal_close } from './modal'
 import { sheet_open } from './sheet'
 import { switch_row } from './templates/parts'
 
-// もじの設定は、次にもじを入れるときも引きつぐ。
 let txt_bold = 1
 let txt_vert = 0
 let txt_out = 0
@@ -23,7 +22,6 @@ function font_opts(): string {
   return o
 }
 
-// もじを入れる画面。bx, by は紙の上の置く場所。
 export function modal_text(bx: number, by: number): void {
   const box = sheet_open({
     icon: 'text',

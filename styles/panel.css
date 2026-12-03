@@ -1,6 +1,4 @@
-/* パネルの中の部品。道具の設定・道具箱・便利機能の画面で、同じ見た目にそろえる。 */
 
-/* まとまり。見出しと中身を、うすい線で区切る。 */
 .opt {
   padding: 14px 0;
 }
@@ -27,7 +25,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 名前・つまみ・数字を一行にならべる。 */
 .opt_row {
   display: flex;
   align-items: center;
@@ -92,7 +89,6 @@
   min-width: 0;
 }
 
-/* ひとつえらぶボタン。えらんだものはオレンジのふち。 */
 .seg {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
@@ -122,7 +118,6 @@
   opacity: 0.45;
 }
 
-/* 数が多いときは3列で折り返す。 */
 .seg.wrap {
   grid-auto-flow: row;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -134,7 +129,6 @@
   margin-top: 10px;
 }
 
-/* オン・オフの行。 */
 .sw {
   width: 100%;
   min-height: 48px;
@@ -167,7 +161,6 @@
   left: 24px;
 }
 
-/* 押すとすぐ絵や画面が変わるタイル。 */
 .acts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
@@ -228,14 +221,12 @@
   color: var(--acc_d);
 }
 
-/* シートの中にならべる大きいボタン (書き出しの形式など)。 */
 .sheet_body .menu_actions {
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: 14px 0;
 }
 
-/* ほかの画面へ進む一行のボタン。 */
 .link_row {
   width: 100%;
   min-height: 48px;
@@ -277,7 +268,6 @@
   margin-top: 12px;
 }
 
-/* 透かす向き。画面で重ねる色と同じ印を付ける。 */
 .onion_directions button {
   display: flex;
   align-items: center;
@@ -296,7 +286,6 @@
   background: #2e6be0;
 }
 
-/* 押すと決まる大事なタイル (かくてい など)。 */
 .act.primary {
   border-color: var(--acc);
   background: var(--acc);
@@ -307,7 +296,6 @@
   color: rgb(255, 255, 255);
 }
 
-/* 見出しの右に、いまの値を出す。 */
 .pop_head output {
   margin-left: auto;
   color: var(--acc_d);
@@ -316,7 +304,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 「うごかす」は紙を見ながら使うので、小さくまとめる。スマホでは右メニューを隠し、そこに出す。 */
 #pop_tf .pop_body {
   display: flex;
   flex-direction: column;

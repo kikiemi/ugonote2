@@ -193,18 +193,15 @@ const icon_paths: { [k: string]: string } = {
   zoomin: '<circle cx="11" cy="11" r="6"/><path d="M11 8v6M8 11h6"/><path d="M16 16l5 5"/>',
 }
 
-// パネルを閉じる丸い ✕ ボタン。
 export function close_html(title = 'とじる', attrs = ''): string {
   return '<button class="popx" title="' + title + '" aria-label="' + title + '"' + attrs + '>' + ic('close') + '</button>'
 }
 
-// 押している状態を、見た目 (.on) と読み上げ (aria-pressed) の両方にそろえる。
 export function pressed(el: Element, on: boolean): void {
   el.classList.toggle('on', on)
   el.setAttribute('aria-pressed', String(on))
 }
 
-// 絵を作ってから足すアイコン (図形のアイコンは、描く形と同じ点から作る)。
 export function icon_add(name: string, path: string): void {
   icon_paths[name] = path
 }

@@ -134,7 +134,6 @@ export function pen_draw(ctx: CanvasRenderingContext2D, snap: HTMLCanvasElement,
   if (g.pen.sym) paths.push(path_of(ol, 1, 0))
   if (g.pen.symy) paths.push(path_of(ol, 0, 1))
   if (g.pen.sym && g.pen.symy) paths.push(path_of(ol, 1, 1))
-  // うわがきと、薄く消すケシゴムは、対称の線が重なっても二重にならないよう1つの形にまとめる。
   if (g.pen.paint_over || eraser) {
     const joined = new Path2D()
     for (const p of paths) joined.addPath(p)

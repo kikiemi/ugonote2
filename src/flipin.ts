@@ -24,7 +24,6 @@ function pack_rgba(c: HTMLCanvasElement, x: CanvasRenderingContext2D): Uint32Arr
 
 type flip_parsed_t = { d: flip_loaded_t, n: number, bgm: Int16Array | null, rate: number, bgm_fps: number, se: (Int16Array | null)[] }
 
-// 通常モードへ描きなおすための、コマごとの絵 (レイヤーごとの、色ごとの点の集まり)。
 type flip_frame_t = { paper: string, layers: smooth_ink_t[][], se: number }
 type flip_source_t = { w: number, h: number, frame: (f: number) => flip_frame_t }
 
@@ -61,7 +60,6 @@ function kwz_frame(dec: NonNullable<ReturnType<typeof kwz_decode>>, f: number): 
   return { paper: kwz_paper_hex(dec.paper[f]), layers, se: dec.se_flags[f] }
 }
 
-// 同じ絵のレイヤーは描きなおしを1回ですませるための目印 (色と点の並びから作る 64 ビットのハッシュ)。
 function inks_key(inks: smooth_ink_t[]): string {
   let a = 0x811c9dc5
   let b = 0x01000193
@@ -80,8 +78,6 @@ function inks_key(inks: smooth_ink_t[]): string {
   return (a >>> 0).toString(36) + ':' + (b >>> 0).toString(36)
 }
 
-// 列ごと・行ごとの、線や形のある割合 (0〜1)。48 コマまでを選んで、たてよこにとなりのある点 (線や形の点。
-// 市松やあみ点の、ばらばらの点は数えない) を数える。キャンバスへのばすときに、絵のある所をなるべくのばさないために使う。
 function flip_ink(src: flip_source_t, count: number): { x: Float64Array, y: Float64Array } {
   const { w, h } = src
   const x_ink = new Float64Array(w)
@@ -112,15 +108,10 @@ async function ai_weights(): Promise<ArrayBuffer | null> {
   return fetch(app_asset('assets/ai/lines-v3.bin')).then(r => r.ok ? r.arrayBuffer() : null, () => null)
 }
 
-// うごメモの作品を、通常モードのキャンバスへ描きなおす。線は通常モードのペンの線に、模様は色の塗りに。
-// 絵の置き方は fit.ts (stretch が 0 ならそのままの形でまん中へ、1 ならキャンバスいっぱいにのばす)。
-// うごメモのレイヤー1枚を「線」と「塗り」の2枚に分ける (上から 線A・塗りA・線B・塗りB…)。
-// レイヤーごとの描きなおしは Worker に分けて同時に進め、同じ絵のレイヤーは1回だけ描く。
 async function flip_to_normal(src: flip_source_t, base: flip_parsed_t, normal: flip_normal_t, current: () => boolean): Promise<flip_parsed_t | null> {
   const { w, h, keep, progress } = normal
   const ink = normal.stretch ? flip_ink(src, base.n) : { x: new Float64Array(src.w), y: new Float64Array(src.h) }
   const { xs, ys, scale } = flip_fit(src.w, src.h, w, h, ink.x, ink.y, normal.stretch)
-  // AI を使うときは重みを読みこむ (読めなければ、ふつうに描く)。1つのファイルにまとめた版では、ページに入れてある。
   const ai = normal.ai ? await ai_weights() : null
   const pool = smooth_pool_open(w * h, ai)
   const jobs = new Map<string, Promise<smooth_out_t>>()
@@ -130,8 +121,6 @@ async function flip_to_normal(src: flip_source_t, base: flip_parsed_t, normal: f
   const pending = new Set<Promise<unknown>>()
   let finished = 0
   let stop = 0
-  // 進み具合は、まだ見ていないコマの仕事の数も見こんで求め、もどらないようにする
-  // (見たコマの仕事の数だけでわると、仕事がふえるたびにバーが行ったり来たりする)。
   let seen = 0
   let shown = 0
   const report = (): void => {
@@ -152,7 +141,6 @@ async function flip_to_normal(src: flip_source_t, base: flip_parsed_t, normal: f
       for (let l = 0; l < layers.length; l++) {
         const used = layers[l].inks.filter(ink => ink.mask.includes(1))
         if (!used.length) continue
-        // おおわれている所は、このレイヤーの絵の近く (3点以内) だけを使う (遠くの上の絵がかわっても、同じ絵として1回で描けるように)。
         const ink_at = new Uint8Array(src.w * src.h)
         for (const ink of used) for (let i = 0; i < ink_at.length; i++) ink_at[i] |= ink.mask[i]
         const near = grow4(ink_at, src.w, src.h, 3)
@@ -172,7 +160,6 @@ async function flip_to_normal(src: flip_source_t, base: flip_parsed_t, normal: f
         parts.push([f, l, job])
       }
       seen = f + 1
-      // 描き終わるのを待ちながら進める (まだの仕事をためこみすぎない)。
       while (pending.size > pool.size * 3) {
         await Promise.race(pending)
         if (!current()) {
@@ -321,9 +308,6 @@ function load_audio(bgm: Int16Array | null, bgm_rate: number, se: (Int16Array | 
   }
 }
 
-// normal があれば通常モードで開く。w×h はキャンバスの大きさ、ratio と res はそのかたちと画質の名前。
-// stretch が 1 なら絵をキャンバスいっぱいにのばす。lines が 0 なら線は元の点のまま、keep が 1 なら模様は元の点のまま残す
-// (どちらもなら、なにもなめらかにしない)。ai は AI で描くもの (1 が線、2 が塗り。β)。progress は描きなおしの進み具合 (0〜1)。
 export type flip_normal_t = { w: number, h: number, ratio: string, res: string, stretch: number, lines: number, keep: number, ai: number, progress: (p: number) => void }
 
 export function flip_import(file: File, done: (added: number, kind: string) => void, current: () => boolean = () => true, normal?: flip_normal_t): void {
@@ -334,7 +318,9 @@ export function flip_import(file: File, done: (added: number, kind: string) => v
       if (request_epoch !== snd_load_epoch() || !current()) { done(-1, ''); return }
       const ext = file.name.toLowerCase()
       const b = new Uint8Array(buf)
-      const is_ppm = ext.endsWith('.ppm') || (b[0] === 0x50 && b[1] === 0x41 && b[2] === 0x52 && b[3] === 0x41)
+      const magic_ppm = b[0] === 0x50 && b[1] === 0x41 && b[2] === 0x52 && b[3] === 0x41
+      const magic_kwz = b[0] === 0x4b && b[1] === 0x46 && b[2] === 0x48
+      const is_ppm = magic_ppm || (!magic_kwz && ext.endsWith('.ppm'))
       const kind = is_ppm ? 'PPM' : 'KWZ'
       let res = is_ppm ? ppm_to_frames(buf) : kwz_to_frames(buf)
       if (res && res.n && normal) {

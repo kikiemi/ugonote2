@@ -32,7 +32,6 @@
   color: rgb(255, 255, 255);
 }
 
-/* パネルを閉じる丸い ✕ ボタン。 */
 .popx {
   width: 44px;
   height: 44px;
@@ -214,7 +213,6 @@ body[data-drawing-layout="full"] #drawing_bay {
   margin: 0;
 }
 
-/* ペンの一覧は横にすべらせず、5列で折り返して全部見せる (右の端でペンが切れないように)。 */
 #pop_tool .brushgrid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -386,13 +384,10 @@ body[data-drawing-layout="full"] #drawing_bay {
   min-width: 0;
 }
 
-/* 道具箱の道具。ほかのパネルのタイル (.act) と同じ形。 */
-/* 道具箱の図形は1行だけ。のこりは「その他」から (ui/rail_shapes.ts)。 */
 #rail .rb.rshape_more {
   display: none;
 }
 
-/* 図形のページは、図形がたくさんならぶので小さめのタイルにする。 */
 #shape_choices {
   grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
   gap: 6px;
@@ -405,7 +400,6 @@ body[data-drawing-layout="full"] #drawing_bay {
   font-size: 11px;
 }
 
-/* マイマークは図形の一覧と区切って、間をあける。 */
 #shape_marks {
   margin-top: 14px;
   padding-top: 10px;
@@ -417,7 +411,6 @@ body[data-drawing-layout="full"] #drawing_bay {
   margin: 8px 0px 0px;
 }
 
-/* 高さを決めておく (はばに合わせた正方形だと、高さが半端な点になって、ページにスクロールバーが出るため)。 */
 #shape_marks .mkb {
   aspect-ratio: auto;
   height: 52px;
@@ -556,7 +549,6 @@ body[data-drawing-layout="full"] #drawing_bay {
   z-index: 27;
 }
 
-/* 右メニューにも重ねて画面いっぱいに出すとき。 */
 #drawing_bay #pop_tool[data-cover="1"],
 #drawing_bay #pop_color[data-cover="1"] {
   z-index: 30;
@@ -579,7 +571,6 @@ body[data-drawing-layout="full"] #drawing_bay {
   padding: 4px 0px;
 }
 
-/* 道具の設定と同じ形のパネル (sheet.ts)。レイヤーと便利機能の画面で使う。 */
 .mbox.sheet {
   display: flex;
   flex-direction: column;
@@ -700,7 +691,6 @@ body[data-drawing-layout="full"] #drawing_bay {
   height: 56px;
 }
 
-/* 実機のペン先・ケシゴムの形・ペイントのペン先。横に流さず、タイル (.act) と同じ形で全部見せる。 */
 .native_pen_grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -737,7 +727,6 @@ body[data-drawing-layout="full"] #drawing_bay {
   color: var(--acc_d);
 }
 
-/* 道具の設定から色へ飛ぶボタンと、色の画面から設定へもどるボタン。 */
 .pop_color_jump,
 .pop_back {
   display: inline-flex;
@@ -971,7 +960,6 @@ body[data-drawing-layout="full"] #pop_scrim {
   outline-offset: 2px;
 }
 
-/* まだ「とうろく」した色がないときは、じぶんの色の見出しのすぐ下に入力の行を出す。 */
 #pop_color .palgrid:empty {
   display: none;
 }
@@ -1354,7 +1342,6 @@ body[data-wide-tools="1"] #pop_tool .tool_page_tabs button {
   min-height: 44px;
 }
 
-/* 横にならべたパネル (道具の設定・色・レイヤー) は、タブを見出しのすぐ下に出す。高さは中身に合わせるので、下に余白が残らず、ページを切りかえてもタブは動かない。 */
 .sheet[data-side="1"] > .pop_head {
   order: -2;
 }
@@ -1369,10 +1356,6 @@ body[data-wide-tools="1"] #pop_tool .tool_page_tabs button {
   padding-bottom: 6px;
 }
 
-/* 縦に入りきらないパネルは、余白とボタンを小さくした詰めた形にする (workspace_layout.ts の sheet_fit)。横には広げない。
-   1: 見出し・タブ・区切りの余白をつめ、線の見本を省き、ペンや色の見本を小さくして1行にならぶ数をふやす。
-   2: それでも入らないとき (横向きのスマホなど)、ボタンと行をもう少し低くする。
-   3: スマホで右メニューやコマのバーの上に入りきらないとき。ペンの絵を省いて線の見本と名前だけにし、切りかえは2列にならべる。 */
 .sheet[data-tight~="1"] > .pop_head {
   padding-block: 2px;
 }
@@ -1581,7 +1564,6 @@ body[data-wide-tools="1"] #pop_tool .tool_page_tabs button {
   display: none;
 }
 
-/* 入りきらないレイヤーをまとめた「上に n 枚」「下に n 枚」。 */
 .layer_fold {
   width: 100%;
   min-height: 26px;
@@ -1644,7 +1626,6 @@ body[data-wide-tools="1"] #pop_tool .tool_page_tabs button {
   height: 18px;
 }
 
-/* レイヤーのパネルはタブが2つだけなので、いちばん詰めるときは見出しの行のあいだにタブをならべる。 */
 #pop_layer[data-tight~="2"] > .tool_page_tabs {
   position: absolute;
   top: 2px;
@@ -1659,8 +1640,6 @@ body[data-wide-tools="1"] #pop_tool .tool_page_tabs button {
   min-height: 34px;
 }
 
-/* 道具箱も、縦に入りきらないときは同じように詰める (workspace_layout.ts の toolbox_fit)。
-   1: タイルを低くして、幅に入るだけ1行にならべる (PCでは6列、スマホでは5列)。2: 見出し・タブもさらに低くする。 */
 body[data-toolbox-fit~="1"] #rail .rtools {
   grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
   gap: 6px;
@@ -1737,7 +1716,6 @@ body[data-toolbox-fit~="2"] #rail .act {
   padding: 4px 2px;
 }
 
-/* レイヤーのパネルは、コマ一覧を開いた画面や小さいスマホでも、スクロールなしで下のボタンまで入るよう、列とボタンを少し低くする。 */
 #pop_layer #layer_rows {
   gap: 6px;
 }
@@ -1759,7 +1737,6 @@ body[data-toolbox-fit~="2"] #rail .act {
   gap: 4px;
 }
 
-/* スマホで下に入りきらず、上のボタンの列にかぶせて出すとき。 */
 #pop_layer[data-cover="1"] {
   z-index: 30;
 }
@@ -1825,8 +1802,6 @@ body[data-wide-tools="1"] #drawing_bay #rail {
   }
 }
 
-/* 便利機能の一覧。行は「アイコン・名前・ひとこと」。広い画面では2列にならべる。
-   入りきらないときは2列にし (1)、それでも入らなければひとことを省く (2)。workspace_layout.ts の features_fit。 */
 [data-toolbox-panel="features"] .opt {
   padding: 4px 0;
 }
@@ -1898,7 +1873,6 @@ body[data-features-fit="2"] [data-toolbox-panel="features"] .action_copy small {
   display: none;
 }
 
-/* みちすじの画面。指でなぞるので、絵をできるだけ大きくする (path_panel.ts)。 */
 .path_sheet .pop_head {
   gap: 8px;
   padding: 4px 8px 4px 12px;
@@ -2003,7 +1977,6 @@ body[data-features-fit="2"] [data-toolbox-panel="features"] .action_copy small {
   min-height: 38px;
 }
 
-/* 横向きで背が低いときは、絵と操作を左右にならべる。 */
 @media (orientation: landscape) and (max-height: 520px) {
   .mbox.sheet.path_sheet {
     display: grid;
@@ -2026,7 +1999,6 @@ body[data-features-fit="2"] [data-toolbox-panel="features"] .action_copy small {
   }
 }
 
-/* 横に広く縦に低い画面 (スマホ横向き) の道具箱は、表示と絵の変形のページを2列にならべて、スクロールしなくてすむようにする。 */
 @media (min-width: 640px) and (max-height: 520px) {
   body[data-drawing-layout="full"] #rail :is([data-toolbox-panel="view"], [data-toolbox-panel="transform"]) {
     display: grid;
@@ -2040,7 +2012,6 @@ body[data-features-fit="2"] [data-toolbox-panel="features"] .action_copy small {
   }
 }
 
-/* レイヤーの写真のページ: 説明のあとに、3つの操作を1行ずつならべる (一覧のページと同じ高さなので、詰めない)。 */
 #pop_layer .photo_hint {
   margin: 2px 2px 12px;
   font-size: 12px;

@@ -10,7 +10,6 @@ import { st } from './state/store'
 
 const magic = 0x324e4755
 const format_version = 8
-// 末尾の印。これがある作品は flags bit4 (上級ふでばこ) をそのまま使い、ない古い作品は上級として開く。
 const penbox_mark = 0x584f4250
 
 export function rle_bytes(pk: rle_t): Uint8Array {

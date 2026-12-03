@@ -8,7 +8,6 @@ Mediabunny was loaded twice. This will likely cause Mediabunny not to work corre
 @group(0) @binding(2) var<storage, read> wts: array<f32>;
 @group(0) @binding(3) var<storage, read_write> dst: array<f32>;
 
-// 3×3 のたたみこみ (まわりは 0)。1 回に 4 つの出力をまとめて求める。
 @compute @workgroup_size(8, 8, 1)
 fn conv(@builtin(global_invocation_id) id: vec3<u32>) {
   let x = id.x;
@@ -43,7 +42,6 @@ fn conv(@builtin(global_invocation_id) id: vec3<u32>) {
 @group(0) @binding(2) var<storage, read> base: array<f32>;
 @group(0) @binding(3) var<storage, read_write> out: array<f32>;
 
-// 16 個の出力を 4×4 の点にならべ、入力を足して、線の濃さ (1 - 明るさ) にする。
 @compute @workgroup_size(8, 8, 1)
 fn shuffle(@builtin(global_invocation_id) id: vec3<u32>) {
   let ow = e.w * 4u;
@@ -107,7 +105,6 @@ void main() {
 @group(0) @binding(2) var<storage, read> wts: array<f32>;
 @group(0) @binding(3) var<storage, read_write> dst: array<f32>;
 
-// 3×3 のたたみこみ (まわりは 0)。1 回に 4 つの出力をまとめて求める。
 @compute @workgroup_size(8, 8, 1)
 fn conv(@builtin(global_invocation_id) id: vec3<u32>) {
   let x = id.x;
@@ -146,7 +143,6 @@ fn conv(@builtin(global_invocation_id) id: vec3<u32>) {
 @group(0) @binding(2) var<storage, read> wts: array<f32>;
 @group(0) @binding(3) var<storage, read_write> dst: array<f32>;
 
-// 4×4 で 2 倍にする逆たたみこみ。出力の 1 点には、入力の 4 点がかかわる。
 @compute @workgroup_size(8, 8, 1)
 fn deconv(@builtin(global_invocation_id) id: vec3<u32>) {
   let x = id.x;
@@ -180,7 +176,6 @@ fn deconv(@builtin(global_invocation_id) id: vec3<u32>) {
 @group(0) @binding(1) var<storage, read> src: array<f32>;
 @group(0) @binding(2) var<storage, read_write> dst: array<f32>;
 
-// 4 面を 2×2 の点にならべて、たて横 2 倍の 1 面にする。
 @compute @workgroup_size(8, 8, 1)
 fn shuffle(@builtin(global_invocation_id) id: vec3<u32>) {
   if (id.x >= d.ow || id.y >= d.oh || id.z >= d.cout) { return; }
@@ -198,7 +193,6 @@ fn at(c: u32, x: i32, y: i32) -> f32 {
   return src[(c * d.h + yy) * d.w + xx];
 }
 
-// まわりの 4 点から大きさを変える。
 @compute @workgroup_size(8, 8, 1)
 fn resize(@builtin(global_invocation_id) id: vec3<u32>) {
   if (id.x >= d.ow || id.y >= d.oh || id.z >= d.cout) { return; }
@@ -225,7 +219,6 @@ fn at(c: u32, x: i32, y: i32) -> f32 {
   return src[(c * d.h + yy) * d.w + xx];
 }
 
-// 動きのマップに合わせて絵をずらす。stride が動きの面の位置。
 @compute @workgroup_size(8, 8, 1)
 fn warp(@builtin(global_invocation_id) id: vec3<u32>) {
   if (id.x >= d.w || id.y >= d.h || id.z >= d.cout) { return; }

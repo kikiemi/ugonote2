@@ -1,41 +1,24 @@
-// 絵の中の「もの」を見つける。線でつながった絵のかたまりを、1つのものとして数える。
-// 背景の色、網かけ、画面の端から出ている線 (地面など) を取りのぞいてからかたまりに分ける。
 
-// 1枚のレイヤーの分け方。label は点ごとのものの番号 (0 はどのものでもない)。
 export type thing_map_t = {
   w: number
   h: number
   count: number
-  // いちばん動かしたそうなものの番号。見つからなければ 0。
   best: number
-  // レイヤーごとの番号。layers にわたしたならび。
   labels: Int32Array[]
-  // いちばん上に見えているものの番号。
   top: Int32Array
 }
 
-// soft は網かけのかたまり。ほかのものの内側にあるときだけ、そのものの一部になる。
 type part_t = { area: number, x0: number, y0: number, x1: number, y1: number, back: number, soft: number, up: number }
 
-// これより薄い点は、絵として数えない。薄い影も一緒に動くよう、低くしておく。
 export const ink_least = 4
-// 1色がこの割合より広ければ、その色は背景とみなす。
 const flat_least = 0.35
-// 背景の色とみなす色のちがい。
 const flat_near = 24
-// 画面の端からこの割合より長くのびた線は、地面や帯とみなす。
 const ground_least = 0.25
-// 画面のこの割合より広がったかたまりは、背景とみなす。
 const back_span = 0.9
-// この割合より広い面をしめるかたまりは、背景とみなす。
 const back_area = 0.6
-// この割合より広い、かたまりにかこまれた所は、中身とみなさない。
 const hole_most = 0.4
-// ちがうレイヤーのものが、小さいほうのこの割合より重なれば、同じものとみなす。
 const merge_least = 0.2
-// ほかのものの線の内側にあるかを調べる点の数。
 const inside_samples = 48
-// 調べた点のこの割合が内側なら、同じものとみなす (線がとぎれていても、影や塗りを取りこぼさない)。
 const inside_least = 0.8
 
 function find(parts: part_t[], id: number): number {
@@ -62,7 +45,6 @@ function join(parts: part_t[], a: number, b: number): void {
   p.soft &= q.soft
 }
 
-// いちばん広い色。背景と言えるほど広くなければ -1。
 function flat_color(px: Uint32Array): number {
   const hist = new Uint32Array(1 << 15)
   for (let i = 0; i < px.length; i++) {
@@ -83,7 +65,6 @@ function color_near(word: number, flat: number): number {
   return Math.abs(dr) <= flat_near && Math.abs(dg) <= flat_near && Math.abs(db) <= flat_near ? 1 : 0
 }
 
-// 背景の色ではない、描かれた点。
 function solid_make(px: Uint32Array): Uint8Array {
   const flat = flat_color(px)
   const solid = new Uint8Array(px.length)
@@ -96,7 +77,6 @@ function solid_make(px: Uint32Array): Uint8Array {
   return solid
 }
 
-// 網かけの点を取りのぞく。上下左右につながらず、ななめの点が 0 か 3 以上の点 (斜めの線は 2 以下)。
 function dots_clear(core: Uint8Array, w: number, h: number): void {
   const dots: number[] = []
   for (let y = 1; y < h - 1; y++) {
@@ -111,7 +91,6 @@ function dots_clear(core: Uint8Array, w: number, h: number): void {
   for (let k = 0; k < dots.length; k++) core[dots[k]] = 0
 }
 
-// 画面の端から first, step の向きにのびた長い線を list へ入れる。
 function run_mark(core: Uint8Array, first: number, step: number, count: number, least: number, list: number[]): void {
   let len = 0
   while (len < count && core[first + len * step]) len++
@@ -119,7 +98,6 @@ function run_mark(core: Uint8Array, first: number, step: number, count: number, 
   for (let k = 0; k < len; k++) list.push(first + k * step)
 }
 
-// 地面や帯を取りのぞく。立っている人の足がつながっていても、切りはなされる。
 function ground_clear(core: Uint8Array, w: number, h: number): void {
   const list: number[] = []
   for (let y = 0; y < h; y++) {
@@ -133,7 +111,6 @@ function ground_clear(core: Uint8Array, w: number, h: number): void {
   for (let k = 0; k < list.length; k++) core[list[k]] = 0
 }
 
-// r だけ太らせる。
 function spread(src: Uint8Array, w: number, h: number, r: number): Uint8Array {
   const wide = new Uint8Array(src.length)
   for (let y = 0; y < h; y++) {
@@ -165,7 +142,6 @@ function spread(src: Uint8Array, w: number, h: number, r: number): Uint8Array {
   return out
 }
 
-// つながった点に番号をつける。parts[0] は使わない。
 function parts_label(mask: Uint8Array, w: number, h: number, label: Int32Array): part_t[] {
   const parts: part_t[] = [{ area: 0, x0: 0, y0: 0, x1: 0, y1: 0, back: 1, soft: 0, up: 0 }]
   const queue = new Int32Array(mask.length)
@@ -203,7 +179,6 @@ function parts_label(mask: Uint8Array, w: number, h: number, label: Int32Array):
   return parts
 }
 
-// 画面の大半に広がったかたまりや、3つ以上の辺にふれるかたまりは、背景とみなす。
 function back_marks(parts: part_t[], core: Uint8Array, label: Int32Array, w: number, h: number): void {
   for (let i = 0; i < core.length; i++) if (core[i]) parts[label[i]].area++
   for (let id = 1; id < parts.length; id++) {
@@ -214,7 +189,6 @@ function back_marks(parts: part_t[], core: Uint8Array, label: Int32Array, w: num
   }
 }
 
-// かたまりにかこまれた所を、そのものの中身にする。中にある別のかたまり (目など) も、同じものになる。
 function holes_fill(parts: part_t[], label: Int32Array, w: number, h: number): void {
   const n = label.length
   const open = new Uint8Array(n)
@@ -270,7 +244,6 @@ function holes_fill(parts: part_t[], label: Int32Array, w: number, h: number): v
   }
 }
 
-// 網かけの点を、かたまりにして表へ足す。線に使った点と、地面や帯の点はのぞく。
 function soft_add(parts: part_t[], dots: Uint8Array, w: number, h: number, r: number, out: Int32Array): void {
   const label = new Int32Array(dots.length)
   const soft = parts_label(spread(dots, w, h, r), w, h, label)
@@ -279,7 +252,6 @@ function soft_add(parts: part_t[], dots: Uint8Array, w: number, h: number, r: nu
   for (let i = 0; i < dots.length; i++) if (dots[i] && !out[i]) out[i] = label[i] + shift
 }
 
-// レイヤーのものを見つける。out の点に番号を入れ、かたまりの表を返す。
 function layer_parts(px: Uint32Array, w: number, h: number, out: Int32Array): part_t[] {
   const core = solid_make(px)
   const dots = core.slice()
@@ -292,7 +264,6 @@ function layer_parts(px: Uint32Array, w: number, h: number, out: Int32Array): pa
   const parts = parts_label(wide, w, h, label)
   back_marks(parts, core, label, w, h)
   holes_fill(parts, label, w, h)
-  // 太らせた分はものに入れない。線そのものと、かこまれた所 (線の内側まで) だけを残す。
   const hole = new Uint8Array(px.length)
   for (let i = 0; i < px.length; i++) hole[i] = label[i] && !wide[i] ? 1 : 0
   const inner = spread(hole, w, h, r)
@@ -304,7 +275,6 @@ function layer_parts(px: Uint32Array, w: number, h: number, out: Int32Array): pa
   return parts
 }
 
-// i から dx, dy の向きへ進んで、owner の点に当たるか。
 function ray_hit(owners: Int32Array, w: number, h: number, i: number, dx: number, dy: number, owner: number): number {
   let x = i % w
   let y = (i - x) / w
@@ -316,13 +286,11 @@ function ray_hit(owners: Int32Array, w: number, h: number, i: number, dx: number
   }
 }
 
-// i が owner の線の内側にあるか。上下左右の 3 つ以上の向きに線があれば、内側とみなす。
 function ray_inside(owners: Int32Array, w: number, h: number, i: number, owner: number): number {
   const count = ray_hit(owners, w, h, i, 1, 0, owner) + ray_hit(owners, w, h, i, -1, 0, owner) + ray_hit(owners, w, h, i, 0, 1, owner) + ray_hit(owners, w, h, i, 0, -1, owner)
   return count >= 3 ? 1 : 0
 }
 
-// ほかのものの線の内側にあるものを、同じものにする。別のレイヤーの影や塗り、線がとぎれた絵の目など。
 function inside_join(all: part_t[], labels: Int32Array[], w: number, h: number): void {
   const n = w * h
   const owners = new Int32Array(n)
@@ -366,7 +334,6 @@ function inside_join(all: part_t[], labels: Int32Array[], w: number, h: number):
   }
 }
 
-// layers は下から順、1枚ずつ w × h の点 (RGBA)。
 export function thing_map_make(layers: Uint32Array[], w: number, h: number): thing_map_t {
   const n = w * h
   const labels: Int32Array[] = []
@@ -382,7 +349,6 @@ export function thing_map_make(layers: Uint32Array[], w: number, h: number): thi
     for (let i = 0; i < n; i++) if (label[i]) label[i] += shift
     labels.push(label)
   }
-  // 線と塗りが別のレイヤーでも、重なっていれば同じものにする。
   const overlap = new Map<number, number>()
   const size = new Int32Array(all.length)
   for (let i = 0; i < n; i++) {
@@ -404,7 +370,6 @@ export function thing_map_make(layers: Uint32Array[], w: number, h: number): thi
     if (count >= Math.min(size[p], size[q]) * merge_least) join(all, p, q)
   })
   inside_join(all, labels, w, h)
-  // 番号をつめる。
   const number = new Int32Array(all.length)
   let count = 0
   const area: number[] = [0]
@@ -443,7 +408,6 @@ export function thing_map_make(layers: Uint32Array[], w: number, h: number): thi
   return { w, h, count, best, labels, top }
 }
 
-// x, y の近くのものの番号。reach の点までさがす。なければ 0。
 export function thing_at(map: thing_map_t, x: number, y: number, reach: number): number {
   const px = Math.round(x)
   const py = Math.round(y)
@@ -466,7 +430,6 @@ export function thing_at(map: thing_map_t, x: number, y: number, reach: number):
   return best
 }
 
-// picks のものの点に 1 を立てる。layer は labels のならびの番号。点があれば 1 を返す。
 export function thing_mask(map: thing_map_t, picks: readonly number[], layer: number, mask: Uint8Array): number {
   const label = map.labels[layer]
   let any = 0

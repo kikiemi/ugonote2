@@ -25,7 +25,6 @@ export function workspace_layout_render(): void {
   body.dataset.layout = workspace_layout_choice(profile, pref_layout())
   body.dataset.tl = timeline
   if (!profile.landscape || changed) q('layer_stack').dataset.open = ''
-  // 画面の下でコマ一覧と再生のバーが使っている高さ。広い画面の右メニュー・紙・道具の設定は、この上で止める。
   body.style.setProperty('--tl_space', Math.round(innerHeight - q('tl').getBoundingClientRect().top) + 'px')
   dock_fit(profile.wide)
   body.dataset.free = g.doc.ratio === 'free' ? '1' : '0'
@@ -41,8 +40,6 @@ export function workspace_layout_render(): void {
   if (overlay_state.context_anchor) workspace_context_layout(q('ctx_menu'), overlay_state.context_anchor)
 }
 
-// 広い画面の右メニューがコマ一覧の上に入りきらないときは、ボタンを低くし (1)、それでも入らなければ見出しも省いて (2)、
-// まだ入らなければ (低い画面のスタジオなど)、さらにボタンを低くして (3)、スクロールで下のボタンが切れないようにする。
 function dock_fit(wide: number): void {
   const dock = q('mobile_tools')
   const row = q('dock_row')
@@ -52,7 +49,6 @@ function dock_fit(wide: number): void {
   }
 }
 
-// パネルのページを1つずつ出す関数。最後の1つで、もとのページへもどす。
 function sheet_page_views(panel: HTMLElement, body: HTMLElement): (() => void)[] {
   if (body.id === 'tool_options') {
     const page = body.dataset.toolPage
@@ -72,11 +68,8 @@ function sheet_page_views(panel: HTMLElement, body: HTMLElement): (() => void)[]
   return [...pages.map(show), show(shown)]
 }
 
-// レイヤーのパネルに、少なくとも出す行の数。
 const layer_rows_least = 2
 
-// 高さを決める条件 (道具・モード・画面の大きさ・出ているページなど)。変わらないあいだは測りなおさない
-// (色やふとさを選ぶたびにページを裏で切りかえて測ると、スライダーを動かしている最中にも走ってしまう)。
 const sheet_heights = new Map<string, { key: string, height: number }>()
 
 function sheet_key(panel: HTMLElement): string {
@@ -86,7 +79,6 @@ function sheet_key(panel: HTMLElement): string {
   return [p.tool, g.doc.mode, panel.style.width, innerWidth, innerHeight, tabs, p.native_tip >= 8, p.native_eraser >= 8, p.custom.length, p.pal_mode, g.doc.lord.length, panel.dataset.sample, panel.dataset.tight, panel.dataset.rows].join('|')
 }
 
-// いちばん高いページを出したときのパネルの高さ。
 function sheet_natural(panel: HTMLElement): number {
   const key = sheet_key(panel)
   const known = sheet_heights.get(panel.id)
@@ -96,8 +88,6 @@ function sheet_natural(panel: HTMLElement): number {
   return height
 }
 
-// 縦に入りきらないときは、余白とボタンを小さくした詰めた形にする (1、それでも入らなければ 1 2、さらに 1 2 3)。横には広げない。
-// レイヤーのパネルは、それでも入らなければ、レイヤーの行を減らして、のこりを「ほか n 枚」にまとめる。
 function sheet_fit(panel: HTMLElement, space: number): number {
   let natural = sheet_natural(panel)
   for (const level of ['1', '1 2', '1 2 3']) {
@@ -124,7 +114,6 @@ function sheet_measure(panel: HTMLElement): number {
   panel.style.height = ''
   panel.style.maxHeight = 'none'
   body.style.flex = '0 0 0px'
-  // 見本などはページによって出たり消えたりするので、ページごとにパネル全体の高さを測る。
   let height = 0
   for (const show of sheet_page_views(panel, body)) {
     show()
@@ -135,7 +124,6 @@ function sheet_measure(panel: HTMLElement): number {
   return height
 }
 
-// 画面の下に右メニューの列があるとき (スマホの縦向き)、row より下でパネルが使えるいちばん下の位置。列がなければ bottom。
 function dock_floor(row: DOMRect, bottom: number): number {
   const dock = q('mobile_tools').getBoundingClientRect()
   return dock.width > dock.height && dock.top > row.bottom ? dock.top - 8 : bottom
@@ -150,7 +138,6 @@ function anchored_panel_layout(panel: HTMLElement, anchor: HTMLElement, beside: 
   let bottom = innerHeight - Math.max(8, parseFloat(getComputedStyle(q('tl')).paddingBottom) || 0)
   const drawing = panel.classList.contains('drawing_bench')
   const fixed = panel.classList.contains('sheet')
-  // 道具の設定や、横にならべるレイヤーのパネルは、コマ一覧にかぶせない。
   if ((drawing || fixed && beside) && st().view.tlopen) {
     const timeline = q('frame_panel').getBoundingClientRect().top - 8
     if (timeline >= top + 200) bottom = Math.min(bottom, timeline)
@@ -170,24 +157,19 @@ function anchored_panel_layout(panel: HTMLElement, anchor: HTMLElement, beside: 
   panel.style.transform = 'none'
   const width = Math.min(panel.offsetWidth, drawing ? 440 : 380, right - left)
   panel.style.width = width + 'px'
-  // 「うごかす」のように紙を見ながら使う画面は、スマホでは右メニューのかわりに画面の下に出す。
   if (panel.classList.contains('bottom_bar') && document.body.dataset.phone === '1') {
     panel.style.width = right - left + 'px'
     panel.style.left = left + 'px'
     panel.style.top = bottom - panel.offsetHeight + 'px'
     return
   }
-  // 右メニューやレイヤーの列のボタンから開くときは、ボタンではなく列全体の外に出して、ほかのボタンを隠さない。
   const group = anchor.closest('#mobile_tools, #layer_stack')?.getBoundingClientRect() || rect
   const space_right = right - group.right - 8
   const space_left = group.left - left - 8
   if (beside && Math.max(space_right, space_left) >= Math.min(width, 220)) {
     const use_right = space_right >= Math.min(width, 220)
     panel.style.width = Math.min(width, use_right ? space_right : space_left) + 'px'
-    // 横にならべるときは、タブを見出しのすぐ下に出し、高さはいまのページの中身に合わせる (下に余白を残さない)。
-    // 上の端は、いちばん高いページも下まで入る位置にそろえるので、ページを切りかえても見出しとタブは動かず、中も切れない。
     panel.dataset.side = fixed ? '1' : ''
-    // ほかの画面 (マイマークなど) も、ボタンの高さから下に入りきらなければ上へずらし、中身がぜんぶ見えるようにする。
     const height = fixed ? Math.min(bottom - top, sheet_fit(panel, bottom - top)) : Math.min(panel.offsetHeight, bottom - top)
     const start = clamp(rect.top, top, Math.max(top, bottom - height))
     panel.style.maxHeight = bottom - start + 'px'
@@ -196,7 +178,6 @@ function anchored_panel_layout(panel: HTMLElement, anchor: HTMLElement, beside: 
     return
   }
   const row = group.width > group.height ? group : rect
-  // 上のボタンから開く画面も、下の右メニューやコマのバーにかぶせない。
   const floor = fixed ? dock_floor(row, bottom) : bottom
   const above = Math.max(0, row.top - top - 8)
   const below = Math.max(0, floor - row.bottom - 8)
@@ -205,8 +186,6 @@ function anchored_panel_layout(panel: HTMLElement, anchor: HTMLElement, beside: 
   const space = use_above ? above : below
   panel.style.left = clamp(rect.right - panel.offsetWidth, left, right - panel.offsetWidth) + 'px'
   if (fixed && use_above) {
-    // スマホでは下の端を右メニューのすぐ上にそろえ、ページの中身に合わせて上へのびちぢみさせる (下のタブは動かない)。
-    // 中をスクロールしなくてすむよう上いっぱいまで使い、それでも入らない道具は右メニューにも重ねて画面いっぱいに出す。
     const cover = sheet_natural(panel) > space
     panel.dataset.cover = cover ? '1' : ''
     panel.style.maxHeight = (cover ? bottom - top : space) + 'px'
@@ -215,8 +194,6 @@ function anchored_panel_layout(panel: HTMLElement, anchor: HTMLElement, beside: 
     return
   }
   if (fixed) {
-    // ボタンの下に出すときも、入りきらなければ上の端まで使い (ボタンの列にかぶせる)、中をスクロールしなくてすむようにする。
-    // 右メニューの上までで足りないときだけ、画面の下まで使う。
     const natural = sheet_natural(panel)
     const cover = natural > space
     const room = !cover ? space : natural > floor - top ? bottom - top : floor - top
@@ -271,8 +248,6 @@ function drawing_menu_layout(profile: workspace_profile_t): void {
   pop_anchor_layout()
 }
 
-// 道具箱のどのページかが縦に入りきらないときは、余白とタイルを小さくした詰めた形にする (1、それでも入らなければ 1 2)。横には広げない。
-// 画面の大きさなどが変わらないあいだは測りなおさない。
 let toolbox_key = ''
 
 function toolbox_fit(open: boolean): void {
@@ -301,7 +276,6 @@ function toolbox_fit(open: boolean): void {
   pages.forEach((page, i) => { page.hidden = shown[i] })
 }
 
-// 便利機能の一覧は1列で「名前とひとこと」を見せ、入らなければ2列にし (1)、それでも入らなければひとことを省く (2)。
 function features_fit(box: HTMLElement, pages: HTMLElement[]): void {
   for (const page of pages) page.hidden = page.dataset.toolboxPanel !== 'features'
   for (const level of ['', '1', '2']) {
@@ -310,7 +284,6 @@ function features_fit(box: HTMLElement, pages: HTMLElement[]): void {
   }
 }
 
-// 横向きでならべたレイヤーの箱が左の列のボタンに重なるときは、そのボタンを隠す (箱のふちから半端にのぞかないように)。
 export function layer_cover(): void {
   const stack = q('layer_stack')
   const open = document.body.dataset.workspace === 'landscape' && (stack.dataset.open === '1' || overlay_state.pop === 'pop_layer')
@@ -341,8 +314,6 @@ function layer_stack_layout(): void {
   layer_tabs_fit(tabs, horizontal)
 }
 
-// レイヤーのタブが入りきらないときは、選んでいるタブのまわりだけ出し、のこりは「+n」のボタンにまとめる
-// (スクロールしなくてよいように。+n を押すとレイヤーのパネルが開く)。
 function layer_tabs_fit(tabs: HTMLElement, horizontal: boolean): void {
   const more = q('layer_more')
   const list = tabs.querySelectorAll<HTMLElement>('[data-live-layer]')

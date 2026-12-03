@@ -15,8 +15,6 @@ export function pixel_zip_pack(pixels: Uint32Array, limit: number): Uint32Array 
     filtered[i * 4 + 3] = (value >>> 24) - (previous >>> 24)
     previous = value
   }
-  // fflate 0.8.2 の Deflate (少しずつつめるもの) は、なめらかな塗りなどで、もどせないデータを作ることがあるので、
-  // 一度につめて、もどせることも確かめる (もどせなければ、つめない)。
   const zipped = deflate_sync(filtered, { level: 1, mem: 5 })
   const size = zipped.length
   if (size + 16 >= limit) return null

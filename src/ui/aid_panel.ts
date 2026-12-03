@@ -15,26 +15,18 @@ import { modal_close, modal_progress } from './modal'
 import { sheet_open } from './sheet'
 import { choices, range_row } from './templates/parts'
 
-// 前に選んだもの。count: 中割りの枚数。ease: 中割りの動きの緩急。rate: なめらかにする倍率。
 const aid_choice = { count: 3, ease: ease_even, rate: 2 }
 
-// 動きで説明できた割合がこれより小さい2コマは、中割りしない。全部のコマをなめらかにするときは確かな所だけにする。
-// 測定 (うごメモ 202 組) では、0.5 以上の組で元の絵のままより誤差が 23% へり、86% の組で良くなる。
 const least_all = 0.5
-// コマを指定して作るときは、もう少しゆるくする。
 const least_pair = 0.3
-// なめらかにする倍率の上限。
 const rate_max = 6
 
-// コマの組で作るレイヤー。ids はレイヤーの番号、layers はそのならび (下から順)、moved は絵のちがうレイヤーの番号。
 type aid_pair_t = { ids: number[], layers: aid_layer_t[], moved: number[] }
 
-// 動画から読みこんだ絵など、点を読めない絵か。
 export function pk_locked(pk: deep_ro_t<rle_t> | null): number {
   return pk && pixel_source_is(pk as rle_t) ? 1 : 0
 }
 
-// 2枚が同じ絵か。
 function pk_same(a: deep_ro_t<rle_t> | null, b: deep_ro_t<rle_t> | null): number {
   if (a === b) return 1
   if (!a || !b || a.length !== b.length) return 0
@@ -42,7 +34,6 @@ function pk_same(a: deep_ro_t<rle_t> | null, b: deep_ro_t<rle_t> | null): number
   return 1
 }
 
-// ノーマルモードだけで使える。
 export function aid_allowed(): number {
   if (st().doc.mode === mode_normal) return 1
   toast('AI制作支援はノーマルモード専用です')
@@ -53,7 +44,6 @@ function error_text(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-// コマ from と to のレイヤーを、AI にわたす形に集める。
 function pair_make(from: number, to: number): aid_pair_t {
   const g = st()
   const pair: aid_pair_t = { ids: [], layers: [], moved: [] }
@@ -72,13 +62,11 @@ function pair_make(from: number, to: number): aid_pair_t {
   return pair
 }
 
-// 仕事の中身を作る。
 function pair_input(pair: aid_pair_t, from: number, weights: ArrayBuffer, times: number[], least: number): aid_input_t {
   const g = st()
   return { weights, w: g.doc.w, h: g.doc.h, paper: hex_rgb(doc_frame_paper(from)), layers: pair.layers, times, least }
 }
 
-// 作った絵をコマにする。near は、動かさなかったレイヤーの絵をもらうコマ。packs は moved の順に count 枚ずつならぶ。
 function frame_built(near: number, moved: number[], packs: (rle_t | null)[], count: number, k: number): frame_t {
   const source = st().doc.frames[near]
   const frame = doc_frame_new()
@@ -87,14 +75,12 @@ function frame_built(near: number, moved: number[], packs: (rle_t | null)[], cou
   return frame
 }
 
-// 中割りの時間。
 function pair_times(count: number, ease: number): number[] {
   const times: number[] = []
   for (let k = 0; k < count; k++) times.push(ease_at(ease, (k + 1) / (count + 1)))
   return times
 }
 
-// 設定の画面。go は決めるボタンを押したときの仕事 (画面を閉じてから呼ぶ)。
 function aid_sheet(icon: string, title: string, body: string, label: string, go: () => void): HTMLElement {
   const box = sheet_open({ icon, title, pages: [{ id: 'aid', icon, label: title, body }], actions: `<button class="pbtn primary" id="ad_go">${label}</button>` })
   query(box, '#ad_go').addEventListener('click', () => {
@@ -104,7 +90,6 @@ function aid_sheet(icon: string, title: string, body: string, label: string, go:
   return box
 }
 
-// ひとつえらぶボタンの列。value は選んでいる値、pick は押したときに呼ぶ。
 export function aid_seg(box: HTMLElement, attr: string, value: number, pick: (value: number) => void): void {
   const buttons = box.querySelectorAll<HTMLElement>('[data-' + attr + ']')
   const show = (now: number): void => {
@@ -121,7 +106,6 @@ export function aid_seg(box: HTMLElement, attr: string, value: number, pick: (va
   }
 }
 
-// 枚数のスライダー。
 function aid_count_bind(box: HTMLElement): void {
   const range = query<HTMLInputElement>(box, '#ad_count')
   const output = query(box, '#ad_count_v')
@@ -133,7 +117,6 @@ function aid_count_bind(box: HTMLElement): void {
   })
 }
 
-// コマ from と to のあいだの絵を count 枚作り、コマの at の位置へ入れる。ease は動きの緩急。
 async function between_work(from: number, to: number, at: number, count: number, ease: number): Promise<void> {
   const pair = pair_make(from, to)
   const times = pair_times(count, ease)
@@ -164,7 +147,6 @@ async function between_work(from: number, to: number, at: number, count: number,
   sfx_play('paper')
 }
 
-// コマ from と to のあいだの絵を count 枚作り、コマの at の位置へ入れる。
 export function aid_between_run(from: number, to: number, at: number, count: number, ease: number): void {
   dispatch('frame.sync_live', null)
   const g = st()
@@ -215,13 +197,11 @@ export function modal_aid_loop(): void {
   aid_count_bind(box)
 }
 
-// コマ frame を、表示時間 ticks で list へ入れる。1コマの表示時間の上限をこえる分は、同じコマをつづける。
 function frame_keep(list: frame_t[], frame: deep_ro_t<frame_t>, ticks: number): void {
   let rest = ticks
   let first = 1
   while (rest > 0) {
     const hold = Math.min(rest, hold_max)
-    // はじめの1つは同じコマのまま (番号を変えないので、前後の設定やサムネイルが保たれる)。
     const copy = first ? { ...frame, pk: [...frame.pk] } as frame_t : doc_frame_clone(frame)
     copy.hold = hold
     if (!first) copy.se = 0
@@ -231,7 +211,6 @@ function frame_keep(list: frame_t[], frame: deep_ro_t<frame_t>, ticks: number): 
   }
 }
 
-// 全部のコマのあいだに中割りを入れ、再生の速さを rate 倍にして、再生の時間を変えずにコマをふやす。
 async function smooth_work(rate: number): Promise<void> {
   dispatch('frame.sync_live', null)
   const g = st()
@@ -293,7 +272,6 @@ async function smooth_work(rate: number): Promise<void> {
   sfx_play('paper')
 }
 
-// いまの速さで使える倍率 (速さの表にある速さになる倍率)。
 function smooth_rates(): number[] {
   const g = st()
   const speeds = mode_speeds(g.doc.mode)

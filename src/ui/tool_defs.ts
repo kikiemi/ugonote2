@@ -46,13 +46,10 @@ export const tool_defs: tool_def_t[] = [
   { t: t_hand, icon: 'hand', label: tr('移動'), key: 'H' },
 ]
 
-// 右メニューの「図形」ボタンは、最後に使った図形を覚えておいてすぐ描けるようにする。
 export const shape_tools = shape_tool_list
 
-// 道具箱で、ほかの図形と同じ1行にならべる図形の数 (のこりは「その他」から選ぶ)。
 export const shape_row = 4
 
-// あとから足した図形のアイコンは、描く形と同じ点を 24×24 のわくに入れて作る (矢印は左下から右上へ)。
 for (const def of tool_defs) {
   if (!def.icon.startsWith('shape_')) continue
   const kind = shape_index(def.t)

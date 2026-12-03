@@ -5,10 +5,7 @@ import { st } from '../state/store'
 import { pen_option_allowed } from '../penprofile'
 import { tool_def } from './tool_defs'
 
-// 道具ごとに出す設定。はんい・なげなわ・はりつけは操作バーで使うので、設定はない。
-// ペンはもようを持たず (もようは模様ブラシ)、ドットの粗さはドットだけの設定。
 const shapes = shape_tool_list
-// 中を塗れる図形 (直線のほかすべて)。
 const closed_shapes = shape_tool_list.slice(1)
 export const opt_map: [string, readonly number[]][] = [
   ['blk_shape', shapes],
@@ -31,13 +28,11 @@ export function tool_has_options(t: number): number {
   return 0
 }
 
-// いまの道具とモードで出す設定のまとまりを、その場でそろえる (道具を持ちかえた直後に設定を開いても正しいページになる)。
 export function tool_blocks_sync(): void {
   const g = st()
   for (const [id, list] of opt_map) q(id).classList.toggle('off', !(list.indexOf(g.pen.tool) >= 0 && pen_option_allowed(g.doc.mode, g.pen.tool, id)))
 }
 
-// 設定を開いたときに最初に出すページ。
 function tool_first_page(tool: number): string {
   if (is_shape_tool(tool)) return 'shape'
   switch (tool) {
@@ -50,7 +45,6 @@ function tool_first_page(tool: number): string {
   }
 }
 
-// ふとさを出すページ。ペンと図形はペンの種類と、模様ブラシはもようと同じページにする。けしごむは、けしごむの形と同じページ。
 function tool_size_page(tool: number): string {
   if (tool === t_patbrush) return 'pattern'
   if (tool === t_eraser) return 'size'
@@ -65,7 +59,6 @@ function tool_detail_label(tool: number): string {
   }
 }
 
-// page: ページの名前。'tool' はその道具の最初のページ、省略するといまのページのまま。
 export function tool_page_show(page?: string, scroll = true): void {
   tool_blocks_sync()
   const body = q('tool_options')

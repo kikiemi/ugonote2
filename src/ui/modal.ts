@@ -112,7 +112,6 @@ export function modal_prompt_num(title: string, body: string, init: number, min:
   })
 }
 
-// 確かめる画面。icon は見出しのアイコン (ふだんは注意の印)。
 export function modal_confirm(title: string, body: string, ok_label: string, cb: () => void, icon = 'warn'): void {
   const box = modal_open(
     '<div class="mhead">' + ic(icon) + '<span>' + esc(title) + '</span></div>' +
@@ -127,7 +126,6 @@ export function modal_confirm(title: string, body: string, ok_label: string, cb:
   })
 }
 
-// 進み具合の画面。stop を渡すと「やめる」のボタンを出す。
 export function modal_progress(title: string, stop?: () => void): { set: (p: number) => void, close: () => void, note: (s: string) => void } {
   const box = modal_open(
     '<div class="mhead">' + ic('gear') + '<span>' + esc(title) + '</span></div>' +

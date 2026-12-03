@@ -36,7 +36,6 @@ export function workbench_render(p: sample_pen_t): void {
   ctx.clearRect(0, 0, cv.width, cv.height)
   const y_at = (x: number) => 50 + Math.sin((x - 40) / 560 * Math.PI * 3) * 15
   if (native) {
-    // 実機と同じ処理で、1フレームに3pxずつ動かしたときの線を2倍で見せる。
     const w = cv.width >> 1
     const h = cv.height >> 1
     const img = ctx.createImageData(w, h)
@@ -46,7 +45,6 @@ export function workbench_render(p: sample_pen_t): void {
     if (!eraser && p.pat) s.mask = s.tile
     const yy = (x: number) => Math.round(y_at(x * 2) / 2)
     if (g.doc.mode === mode_dsi) {
-      // DSi は1フレームに4回読むので、3px/フレームなら1回に0.75pxずつ進む。描画用の乱数は元に戻す。
       const id = eraser ? etip.id : tip.id
       const ds = ds_state(s, eraser ? ds_eraser_brushes[id & 7] : id >= 8 ? ds_pen_pro_brushes[id & 7] : ds_pen_brushes[id & 7])
       ds.pat_erase = eraser && id >= 8 ? 1 : 0

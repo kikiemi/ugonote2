@@ -8,8 +8,6 @@ import { drawing_html } from './tools'
 
 type dock_opts_t = { cls?: string, attrs?: string, popup?: string, hidden?: number }
 
-// 右メニューのボタン。popup はそのボタンで開く画面 (開く画面があるボタンには ▾ が付く)。
-// 5文字以上の名前は、ボタンの幅に収まるよう文字を小さくする。
 function dock_button(id: string, icon: string, label: string, title: string, o: dock_opts_t = {}): string {
   const cls = o.cls ? 'dkb ' + o.cls : 'dkb'
   const popup = o.popup ? ` aria-haspopup="dialog" aria-controls="${o.popup}" aria-expanded="false"` : ''
@@ -17,14 +15,12 @@ function dock_button(id: string, icon: string, label: string, title: string, o: 
   return `<button class="${cls}" id="${id}" title="${title}"${o.attrs || ''}${popup}${o.hidden ? ' hidden' : ''}>${icon}<i${long}>${label}</i></button>`
 }
 
-// 道具のボタン。wide_tool は広い画面だけに出す道具。
 function dock_tool(tool: number, cls = 'wide_tool'): string {
   const def = tool_def(tool)!
   const title = def.label + (def.key ? ' (' + def.key + ')' : '')
   return dock_button('dock_tool_' + tool, ic(def.icon), def.label, title, { cls, attrs: ` data-dock-tool="${tool}" aria-pressed="false"`, popup: tool_has_options(tool) ? 'pop_tool' : '' })
 }
 
-// 右メニューの見出し。広い画面だけに出して、用途ごとに区切る。
 function dock_heading(label: string): string {
   return `<i class="dock_heading wide_tool" aria-hidden="true">${label}</i>`
 }
@@ -59,12 +55,10 @@ function dock_html(): string {
 
 type bar_button_t = [id: string, icon: string, label: string, title: string, cls?: string]
 
-// 範囲・変形のバーのボタン。
 function bar_buttons(cls: string, list: bar_button_t[]): string {
   return list.map(([id, icon, label, title, extra]) => `<button class="${extra ? cls + ' ' + extra : cls}" id="${id}" title="${title}">${icon}<i>${label}</i></button>`).join('')
 }
 
-// えらんだ範囲の操作バー。
 function selection_html(): string {
   return `<div id="sel_bar" role="toolbar" aria-label="えらんだ範囲の操作">
         <div class="sb_group">${bar_buttons('sb', [
@@ -86,7 +80,6 @@ function selection_html(): string {
       </div>`
 }
 
-// 選んだ絵・はりつけた絵を動かしているあいだの操作バー。
 function transform_html(): string {
   return `<div id="flo_bar">
         <div id="flo_tools">${bar_buttons('fbb', [

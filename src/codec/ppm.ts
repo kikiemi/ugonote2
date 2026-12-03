@@ -43,8 +43,6 @@ export function ppm_speed_from_fps(fps: number): number {
   return best
 }
 
-// 実機と同じ選び方: 全部 0 なら種類0、0 と 0xff のバイトが合わせて4個以下なら32バイトそのまま (種類3)、
-// 0xff が多ければ 0xff 以外を (種類2)、そうでなければ 0 以外を (種類1) 書く。
 function line_bytes(row: Uint8Array): Uint8Array {
   const chunks = new Uint8Array(32)
   for (let c = 0; c < 32; c++) {
@@ -91,7 +89,6 @@ function enc_line(chunks: Uint8Array): { t: number, data: number[] } {
   return { t: 1, data: [(flags >>> 24) & 0xff, (flags >>> 16) & 0xff, (flags >>> 8) & 0xff, flags & 0xff, ...d] }
 }
 
-// 1コマ分の2枚のレイヤーを、PPM の並び (1行32バイト × 192行 × 2枚) のバイト列にする。
 function frame_bytes(fr: ppm_frame_t): Uint8Array {
   const out = new Uint8Array(32 * ppm_h * 2)
   const row = new Uint8Array(ppm_w)
@@ -108,7 +105,6 @@ function frame_bytes(fr: ppm_frame_t): Uint8Array {
 const pop8 = new Uint8Array(256)
 for (let i = 1; i < 256; i++) pop8[i] = (i & 1) + pop8[i >> 1]
 
-// 実機の差分判定に使う2つの量。点の数 (半分を超えたら少ない側) と、全部 0 か全部 1 の4バイトだけでできた行の数。
 function frame_ink(b: Uint8Array): number {
   let n = 0
   for (let i = 0; i < b.length; i++) n += pop8[b[i]]
@@ -130,8 +126,6 @@ function frame_flat_lines(b: Uint8Array): number {
   return n
 }
 
-// 実機は先頭と16コマごとのコマはそのまま、ほかは前のコマとの差 (XOR) のほうが点が少なく、
-// そろった行が減らないときだけ差分コマ (先頭バイトの bit7 が 0) にする。
 function enc_frame(fr: ppm_frame_t, index: number, prev: Uint8Array | null): { bytes: Uint8Array, raw: Uint8Array } {
   const raw = frame_bytes(fr)
   let body = raw
@@ -241,7 +235,6 @@ export async function ppm_build(inp: ppm_input_t): Promise<Uint8Array> {
   writer_u16(w, table_size)
   writer_u16(w, 0)
   writer_u16(w, 0)
-  // 0x40 は常に立つ。読み込んだ PPM にあった編集画面の状態 (bit0・bit2・bit3) はそのまま残す。
   const kept = meta && meta.flags & 0x40 ? meta.flags & 0x0d : 0
   writer_u16(w, 0x40 | kept | (inp.loop ? 0x2 : 0))
   let off = 0

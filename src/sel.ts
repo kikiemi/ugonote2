@@ -36,7 +36,6 @@ let drag_off = [0, 0]
 let drag_base = [0, 0, 0]
 let sheet_src: rle_t[] = []
 
-// 普通ふでばこ (うごメモ3D) では選択した絵を3枚のレイヤーを重ねた1枚の紙として扱う。
 const sheet = [1, 2, 3]
 
 function sheet_mode(g: deep_ro_t<globals_t>): number {
@@ -57,7 +56,6 @@ function sheet_restore(g: globals_t, rect: readonly number[], befores: rle_t[]):
   })
 }
 
-// 置いた絵を色ごとのレイヤーへ分ける。不透明な点は入るレイヤーにだけ残し、ほかの2枚からは消す。
 function sheet_place(g: globals_t, src: ImageData, x: number, y: number, grp: number, befores?: rle_t[]): void {
   const w = src.width
   const h = src.height
@@ -192,7 +190,6 @@ export function flo_render(): void {
   transform_frame_draw(x, q, flo_handle_pts(q), flo_rot_pt(g, fi), g.view.z)
 }
 
-// 変形の枠とつまみを描く。q は四すみ、handles は四角いつまみの点、rot は回転の丸いつまみ。z は表示の倍率。
 export function transform_frame_draw(x: CanvasRenderingContext2D, q: readonly number[], handles: readonly number[], rot: readonly [number, number], z: number): void {
   x.setLineDash([6 / z, 4 / z])
   x.lineWidth = Math.max(1, 2 / z)
@@ -420,7 +417,6 @@ export function sel_invert(g: globals_t): number {
   return 0
 }
 
-// 範囲を「ぬる」ときは、ぬる (ペイント) で選んでいるもようを使う。
 function sel_fill_pat(g: deep_ro_t<globals_t>): number {
   return g.pen.tool === t_fill ? g.pen.pat : g.pen.pat_mem[1] ?? 0
 }
@@ -429,7 +425,6 @@ export function sel_paint(g: globals_t): number {
   if (!g.sel.has || g.flo.kind) return err_noop
   const s = g.sel
   if (sheet_mode(g)) {
-    // 見えている1枚の絵に塗ってから、色ごとのレイヤーへ分け直す。
     const [c, x] = canvas_make(g.doc.w, g.doc.h, 1)
     for (const layer of sheet_order(g)) x.drawImage(live_canvas(layer), 0, 0)
     paint_mask(x, sel_mask(g), sel_fill_pat(g))
@@ -470,7 +465,6 @@ export function sel_register_paint(g: globals_t): number {
   const tile = { w: c.width, h: c.height, b, ...(normal ? { rgba: Array.from(img.data) } : {}) }
   if (normal) g.pen.paint_tile_normal = tile
   else g.pen.paint_tile = tile
-  // 登録したもようは、模様ブラシとぬるですぐ使えるようにする。
   g.pen.pat_mem[0] = pat_custom
   g.pen.pat_mem[1] = pat_custom
   if (pen_pat_slot(g.pen.tool) === 0 || pen_pat_slot(g.pen.tool) === 1) g.pen.pat = pat_custom
@@ -484,7 +478,6 @@ export function sel_register_paint(g: globals_t): number {
   return 0
 }
 
-// コピーしても選択はそのまま残す (コピーした範囲は画面で一瞬光り、はりつけボタンに見本が出る)。
 export function sel_copy(g: globals_t): number {
   if (!g.sel.has) return err_noop
   clip_img_set(region_grab(g, 1))

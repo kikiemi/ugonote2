@@ -1,36 +1,22 @@
-// 2枚の絵のあいだの動きを、AI (motion_net.ts) で読む。中割り・つづきのコマ・色のつづき・カクつきさがしで使う。
-// AI にわたす絵は長い辺が side くらいの大きさにそろえ、結果の動きを元の絵の大きさへ読みかえる。
-// 2枚のちがいが動きで説明できない所 (文字が出る、場面が変わるなど) は、動かさない。
-// AI には時間 0.5 (2枚のまん中) の動きをたずねる。この時の動きがいちばん正確で、絵のない所までなめらかにつながっている。
-// ほかの時間の動きは、そこから直線でのばして求める (1 に近い時間を AI にたずねると、前の絵への動きがくずれる)。
 
 import { motion_net_read, net_align, type motion_net_t } from './motion_net'
 
-// 動きのマップ。data は 5 面 (w×h) で、2枚のまん中の時の点が前の絵のどこにあったか (x, y の差)、後の絵のどこにあったか (x, y の差)、重なり。
-// 差は AI の絵の点の数。to_x, to_y は AI の絵の 1 点が元の絵の何点か。score は2枚のちがいが動きで説明できた割合 (同じ絵なら -1)。
 export type flow_t = { data: Float32Array, w: number, h: number, to_x: number, to_y: number, score: number }
 
-// 説明できた割合を見る所の広さ (AI の絵の長い辺に対する割合)。
 const gate_reach = 1 / 32
-// 所ごとの説明できた割合がこの範囲で、動きを 0 から 1 倍へ強める。
 const gate_low = 0.2
 const gate_high = 0.6
-// 2枚のちがいとして数える濃さのちがい。
 const change_least = 0.1
-// 時間 0.5 の位置へもどるくり返しの数。
 const back_rounds = 4
-// AI にたずねる時間。
 const middle = 0.5
 
 const near_old = new Float32Array(2)
 const near_new = new Float32Array(2)
 
-// 長さ v を、net_align の倍数へ切り上げる。
 function aligned(v: number): number {
   return Math.max(net_align, Math.ceil(v / net_align) * net_align)
 }
 
-// 点 i の r, g, b を、白い紙にのせた値 (0〜1) にして、重み weight をかけて out の o の所へ足す。
 function white_add(px: Uint32Array, i: number, weight: number, out: Float32Array, o: number, n: number): void {
   const word = px[i]
   const a = (word >>> 24) / 255
@@ -40,8 +26,6 @@ function white_add(px: Uint32Array, i: number, weight: number, out: Float32Array
   out[n * 2 + o] += ((word >>> 16 & 255) / 255 * a + white) * weight
 }
 
-// 絵 (RGBA の点) を、白い紙にのせて work_w×work_h の r, g, b の 3 面にする。
-// ちぢめるときは広さの平均をとり、大きくするときはまわりの 4 点からなめらかに求める (点のかどや、あみ点を AI が動きと見まちがえないように)。
 function rgb_plane(px: Uint32Array, w: number, h: number, work_w: number, work_h: number): Float32Array {
   const n = work_w * work_h
   const out = new Float32Array(n * 3)
@@ -78,7 +62,6 @@ function rgb_plane(px: Uint32Array, w: number, h: number, work_w: number, work_h
   return out
 }
 
-// 絵 a, b (w×h の RGBA の点) の動きのマップを求める。side は AI にわたす絵の長い辺の点の数。
 export async function flow_read(net: motion_net_t, a: Uint32Array, b: Uint32Array, w: number, h: number, side: number): Promise<flow_t> {
   const scale = side / Math.max(w, h)
   const work_w = aligned(w * scale)
@@ -91,7 +74,6 @@ export async function flow_read(net: motion_net_t, a: Uint32Array, b: Uint32Arra
   return flow
 }
 
-// 面 c の (x, y) の値を、まわりの 4 点から求める。
 function plane_at(plane: Float32Array, w: number, h: number, c: number, x: number, y: number): number {
   const u = x < 0 ? 0 : x > w - 1 ? w - 1 : x
   const v = y < 0 ? 0 : y > h - 1 ? h - 1 : y
@@ -107,7 +89,6 @@ function plane_at(plane: Float32Array, w: number, h: number, c: number, x: numbe
   return top * (1 - fy) + low * fy
 }
 
-// たて横に、まわり reach 点の平均をとる。
 function box_mean(v: Float32Array, w: number, h: number, reach: number): Float32Array {
   const across = new Float32Array(v.length)
   const out = new Float32Array(v.length)
@@ -132,8 +113,6 @@ function box_mean(v: Float32Array, w: number, h: number, reach: number): Float32
   return out
 }
 
-// 2枚を動きに合わせて重ねて、ちがいがどれだけ減ったかを見る。減らなかった所は動きを弱めて、元の絵のままにする。
-// 返すのは、ちがいのある所全体で説明できた割合 (ちがいがなければ -1)。
 function flow_gate(f: flow_t, a: Float32Array, b: Float32Array): number {
   const w = f.w
   const h = f.h
@@ -159,7 +138,6 @@ function flow_gate(f: flow_t, a: Float32Array, b: Float32Array): number {
       if (most > change_least) change[i] = 1
     }
   }
-  // ちがいのある所のまわりも数える。
   const seen = box_mean(change, w, h, 2)
   let sum_before = 0
   let sum_after = 0
@@ -180,8 +158,6 @@ function flow_gate(f: flow_t, a: Float32Array, b: Float32Array): number {
   return 1 - sum_after / sum_before
 }
 
-// 元の絵の点 (x, y) の動きを、まわりの 4 点からなめらかに求めて out (x, y の差、元の絵の点の数) へ入れる。
-// at は 0 なら前の絵への動き、2 なら後の絵への動き。
 function flow_at(f: flow_t, x: number, y: number, at: number, out: Float32Array): void {
   const w = f.w
   const h = f.h
@@ -204,8 +180,6 @@ function flow_at(f: flow_t, x: number, y: number, at: number, out: Float32Array)
   out[1] = ((d[base_y + p00] * (1 - fx) + d[base_y + p10] * fx) * (1 - fy) + (d[base_y + p01] * (1 - fx) + d[base_y + p11] * fx) * fy) * f.to_y
 }
 
-// 時間 t に点 (x, y) を通る絵が、前の絵から後の絵までに動く量を out へ入れる。
-// 動きは時間 0.5 の位置で読むので、(x, y) を動きにそって時間 0.5 へもどした所を探す。
 export function flow_through(f: flow_t, x: number, y: number, t: number, out: Float32Array): void {
   let rx = x
   let ry = y

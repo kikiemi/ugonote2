@@ -33,7 +33,6 @@ export function workspace_profile(width: number, height: number, touch: number, 
     large,
     desktop: large && fine ? 1 : 0,
     pc: wide && fine ? 1 : 0,
-    // スタジオは色・ふとさ・コマ一覧を常に出すので、PCでも画面が広いときだけ選べる。
     choices: large && fine && width >= 1200 ? 1 : 0,
     extended: large && fine ? 1 : 0,
     landscape: width > height && height <= 520 ? 1 : 0,

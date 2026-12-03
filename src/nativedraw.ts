@@ -1,5 +1,3 @@
-// うごくメモ帳3D (Ver.1.3.2) の描画処理を移植したもの。
-// ペン先・消しゴム・ペイントの表、線の補間、各ペンの処理は実機の code.bin と同じ値と手順にしている。
 import { paint_bit, type paint_pattern_t } from './paint'
 
 export const nd_pen = 0
@@ -44,7 +42,6 @@ const octagon15 = tip([
   '###############', '###############', '.#############.', '..###########..', '...#########...', '.....#####.....', '......###......',
 ])
 
-// 実機のペン番号 0..16 (8, 17 は文字)。0,1,2,9,10,11 はペン先をそのまま並べる。
 const pen_tips: (tip_t | null)[] = [fill_tip(1), fill_tip(2), fill_tip(3), null, null, null, null, null, null, round5, round9, round15]
 const eraser_tips: tip_t[] = [fill_tip(1), fill_tip(3), round8, round16, fill_tip(9), fill_tip(13), line_tip(15, 1), line_tip(15, 0)]
 const paint_tips: tip_t[] = [round5, round9, round15]
@@ -62,8 +59,6 @@ export function nd_ink(hex: string): number {
   return ((255 << 24) | ((v & 255) << 16) | (v & 0xff00) | ((v >>> 16) & 255)) >>> 0
 }
 
-// others は普通ふでばこで同時に消すほかのレイヤー。実機は描いた点・消した点をほかのレイヤーからも消す。
-// mask はペンでもようを描くとき (ugonote2 の追加機能) のもよう。点のないところは描かず、うわがきなら消す。
 export type nd_surface_t = {
   w: number
   h: number
@@ -110,8 +105,6 @@ export function nd_pen_index(native_tip: number): number {
   return native_tip >= 8 ? k + 9 : k
 }
 
-// 実機の乱数。55個の値の表を、31個先の値と足し合わせながら進める (code.bin の rand / srand と同じ)。
-// 実機は起動時に本体の時計 (GetSystemTick) の値で初期化し、あとは描くたびに進めるだけで初期化し直さない。
 const rand_tab = new Int32Array(55)
 let rand_f = 31
 let rand_r = 0
@@ -130,7 +123,6 @@ nd_seed((Date.now() * 1000 + Math.floor(performance.now() * 1000)) >>> 0)
 
 export type nd_rand_t = { tab: Int32Array, f: number, r: number }
 
-// 見本や図形の描き直しで乱数を進めないように、状態を取っておいて戻す。
 export function nd_rand_save(): nd_rand_t {
   return { tab: rand_tab.slice(), f: rand_f, r: rand_r }
 }
@@ -186,7 +178,6 @@ export function nd_paint_px(s: nd_surface_t, x: number, y: number): void {
   else if (s.over) erase(s, x, y)
 }
 
-// 実機の直線補間。始点は打たず (始点と終点が同じときだけ終点を打つ)、誤差項は -短辺 から始まる。
 function bres(ax: number, ay: number, bx: number, by: number, fn: (x: number, y: number) => void): void {
   if (ax === bx && ay === by) {
     fn(bx, by)
@@ -247,7 +238,6 @@ function plot2(s: nd_surface_t, x: number, y: number): void {
 
 const half = (v: number) => v / 2 | 0
 
-// ふで (小): 2px 四方を偶数座標で動かし、1つ前と2つ前の点との中点も埋める。
 function brush_small(st: nd_state_t, bx: number, by: number): void {
   const s = st.s
   let x = st.b0x & ~1
@@ -296,7 +286,6 @@ function brush_small(st: nd_state_t, bx: number, by: number): void {
   }
 }
 
-// ふで (大): 止めると1フレームごとに太くなり、動かすと距離の2乗に比例して細くなる (0.4〜7px)。
 function brush_large(st: nd_state_t, ax: number, ay: number, bx: number, by: number): void {
   const d2 = Math.trunc(Math.fround((bx - ax) * (bx - ax) + (by - ay) * (by - ay)))
   let w = d2 < 1 ? Math.fround(st.bw + 1) : Math.fround(st.bw - Math.fround(d2 * Math.fround(0.02)))
@@ -309,7 +298,6 @@ function brush_large(st: nd_state_t, ax: number, ay: number, bx: number, by: num
   line_sq(st.s, ax, ay, bx, by, iw)
 }
 
-// ふちペン (小): 進む方向の両わきに点を打ち、中心は透明にする。
 function outline_small(s: nd_surface_t, ax: number, ay: number, bx: number, by: number): void {
   let x = ax
   let y = ay
@@ -384,7 +372,6 @@ function outline_small(s: nd_surface_t, ax: number, ay: number, bx: number, by: 
   draw()
 }
 
-// ふちペン (大): 今の点に7pxの丸を打ち、1つ前の点のひし形5pxを透明にする。
 function outline_large(st: nd_state_t, ax: number, ay: number, bx: number, by: number): void {
   const s = st.s
   bres(ax, ay, bx, by, (x, y) => {
@@ -395,7 +382,6 @@ function outline_large(st: nd_state_t, ax: number, ay: number, bx: number, by: n
   })
 }
 
-// てんてん: ペン先の範囲に、線の長さに応じた確率 (約1/64) で点を置く。止めていても増える。
 function dots(s: nd_surface_t, ax: number, ay: number, bx: number, by: number, large: number): void {
   const t = large ? octagon15 : diamond5
   const off = t.n >> 1
@@ -409,7 +395,6 @@ function dots(s: nd_surface_t, ax: number, ay: number, bx: number, by: number, l
   })
 }
 
-// 小: ±2px、大: -4〜+5px だけ両端をずらした1pxの線を引く。
 function noise(s: nd_surface_t, ax: number, ay: number, bx: number, by: number, n: number): void {
   const h = (n - 1) / 2 | 0
   const jx = rand() % n - h
@@ -426,7 +411,6 @@ function perp(vx: number, vy: number, dx: number, dy: number): [number, number] 
   return [Math.fround(vx - Math.fround(Math.fround(dx * dot) / n)), Math.fround(vy - Math.fround(Math.fround(dy * dot) / n))]
 }
 
-// スプレー: 速さで半径と本数が変わる短い線を、進む向きと垂直に散らす。止めると丸く広がる。
 function spray(s: nd_surface_t, ax: number, ay: number, bx: number, by: number, large: number): void {
   const dx = bx - ax
   const dy = by - ay
@@ -496,7 +480,6 @@ function segment(st: nd_state_t, ax: number, ay: number, bx: number, by: number)
   else paint_segment(st, ax, ay, bx, by)
 }
 
-// ペンを置いた瞬間の呼び出し。実機はここで ふで の位置と太さ、ふちペン(大) の輪を初期化する。
 export function nd_begin(st: nd_state_t, x: number, y: number): void {
   st.ax = x
   st.ay = y
@@ -520,14 +503,12 @@ export function nd_begin(st: nd_state_t, x: number, y: number): void {
   }
 }
 
-// 1フレーム分の入力。前のフレームの点から今の点までを処理する。
 export function nd_step(st: nd_state_t, x: number, y: number): void {
   segment(st, st.ax, st.ay, x, y)
   st.ax = x
   st.ay = y
 }
 
-// 図形で1点だけを打つときの呼び出し (前の点を動かさずにその点で処理する)。
 export function nd_point(st: nd_state_t, x: number, y: number): void {
   st.ax = x
   st.ay = y
@@ -538,7 +519,6 @@ export const nd_line = 0
 export const nd_rect = 1
 export const nd_oval = 2
 
-// Lボタン (ここではShift) を押したときの形。直線は水平・垂直・45度、四角は短い辺にそろえた正方形。
 export function nd_constrain(kind: number, ax: number, ay: number, bx: number, by: number, held: number): [number, number] {
   const dx = bx - ax
   const dy = by - ay
@@ -562,7 +542,6 @@ export function nd_constrain(kind: number, ax: number, ay: number, bx: number, b
   return [ax + sx * d, ay + sy * d]
 }
 
-// 四角は左下→左上→右上→右下→左下の順に4辺をたどる。
 function rect_points(ax: number, ay: number, bx: number, by: number): [number, number][] {
   const out: [number, number][] = []
   if (ax === bx && ay === by) return [[bx, by]]
@@ -574,8 +553,6 @@ function rect_points(ax: number, ay: number, bx: number, by: number): [number, n
   return out
 }
 
-// だ円はタッチした点を中心に、半径をずらした量にする。上下側の1/4と左右側の1/4を別々に求め、4点ずつ返す。
-// restart は左右側に切りかわった最初の4点の位置。
 function oval_points(cx: number, cy: number, bx: number, by: number): { pts: [number, number][], restart: number } {
   const a = Math.abs(bx - cx)
   const b = Math.abs(by - cy)
@@ -626,7 +603,6 @@ function oval_points(cx: number, cy: number, bx: number, by: number): { pts: [nu
   return { pts, restart }
 }
 
-// 正円 (Lボタン)。半径は縦横のずれの大きいほう。
 function circle_points(cx: number, cy: number, bx: number, by: number): [number, number][] {
   const r = Math.max(Math.abs(cx - bx), Math.abs(cy - by))
   const out: [number, number][] = []
@@ -652,7 +628,6 @@ function circle_points(cx: number, cy: number, bx: number, by: number): [number,
   }
 }
 
-// ふで (大) の直線と四角: 1pxずつ進みながら、太さを7pxから1pxへ細くしていく。
 function taper(st: nd_state_t, ax: number, ay: number, bx: number, by: number): void {
   const f = Math.fround
   const dx = f(bx - ax)
@@ -677,7 +652,6 @@ function taper(st: nd_state_t, ax: number, ay: number, bx: number, by: number): 
   }
 }
 
-// 円で ふで(小) と ふちペン(大) を使うと、4方向それぞれ前の点から線でつなぐ。
 function oval_chain(st: nd_state_t, pts: [number, number][], restart: number): void {
   const prev = pts.slice(0, 4)
   const back = pts.slice(0, 4)
@@ -707,7 +681,6 @@ function oval_chain(st: nd_state_t, pts: [number, number][], restart: number): v
   }
 }
 
-// 中を塗る図形の輪郭 (ugonote2 の「中を塗りつぶす」用)。
 export function nd_outline(kind: number, ax: number, ay: number, bx: number, by: number, held: number): [number, number][] {
   const [ex, ey] = nd_constrain(kind, ax, ay, bx, by, held)
   if (kind === nd_rect) return rect_points(ax, ay, ex, ey)
@@ -715,7 +688,6 @@ export function nd_outline(kind: number, ax: number, ay: number, bx: number, by:
   return []
 }
 
-// 図形ツール。直線は始点を置いてから終点まで、四角は辺をつないで、円は1点ずつ置く。
 export function nd_shape(st: nd_state_t, kind: number, ax: number, ay: number, bx: number, by: number, held: number): void {
   const [ex, ey] = nd_constrain(kind, ax, ay, bx, by, held)
   const pen = st.kind === nd_pen
@@ -732,7 +704,6 @@ export function nd_shape(st: nd_state_t, kind: number, ax: number, ay: number, b
   if (kind === nd_line) {
     nd_begin(st, ax, ay)
     if (pen && (st.tip === 6 || st.tip === 7 || st.tip === 15 || st.tip === 16)) {
-      // 図形の直線では、えんぴつ・スプレーを1pxずつ区切って処理する。
       const pts: [number, number][] = []
       bres(ax, ay, ex, ey, (x, y) => { pts.push([x, y]) })
       for (let i = 1; i < pts.length; i++) {
@@ -773,11 +744,6 @@ export function nd_shape(st: nd_state_t, kind: number, ax: number, ay: number, b
   }
 }
 
-// ペイントのバケツ。タッチした点と同じ色が4方向につながる範囲を塗る。
-// 上級ふでばこは今のレイヤーだけを見る。普通ふでばこは layers (上から順) で一番上に見える色を比べる。
-// 実機 (code.bin 0x1de0e8) と同じく、先に塗れる点の地図を作り、横一列を塗っては左端から順に上・下へ潜っていく。
-// 潜る前の場所を覚えておく箱は 4096 個 (0x1000) までで、あふれたらその枝は塗らずに進むので、入り組んだ絵では実機どおり塗り残しが出る。
-// rect は紙の範囲 (x0 <= x < x1, y0 <= y < y1)。その外は塗らない。
 const bucket_cap = 0x1000
 
 export function nd_bucket(s: nd_surface_t, sx: number, sy: number, layers: Uint32Array[] = [s.px], rect: number[] = [0, 0, s.w, s.h]): void {
@@ -846,7 +812,6 @@ export function nd_bucket(s: nd_surface_t, sx: number, sy: number, layers: Uint3
   }
 }
 
-// 各点で一番上にあるレイヤーとその色。何もなければ0。
 export function nd_keys(layers: Uint32Array[]): Float64Array {
   const keys = new Float64Array(layers[0].length)
   for (let i = 0; i < keys.length; i++) {

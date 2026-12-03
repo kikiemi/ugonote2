@@ -199,7 +199,6 @@ export function blend_mask(ctx: CanvasRenderingContext2D, m: mask_t, color: stri
   ctx.putImageData(img, bx, by)
 }
 
-// 実機のペイント: ふつうは模様の点だけを今の色にし (下の絵も塗りかえる)、うわがきは模様のすき間を透明にする。
 export function paint_mask(ctx: CanvasRenderingContext2D, m: mask_t, pat = st().pen.pat): void {
   const g = st()
   const native = g.doc.mode !== mode_normal
@@ -253,8 +252,6 @@ export function flood_mask(ref: ImageData, sx: number, sy: number, tol: number):
   return m
 }
 
-// 図形のふちの点 (x, y のくり返し)。kind は h.ts の shape_tool_list の番号。(x0, y0) はおしはじめ、(x1, y1) はいまの所。
-// 直線と矢印は2点を結ぶ向きに、ほかは2点を対角とする四角の中に描く。
 export function shape_pts(kind: number, x0: number, y0: number, x1: number, y1: number): number[] {
   const pts: number[] = []
   if (kind === 0) {
@@ -297,7 +294,6 @@ export function shape_pts(kind: number, x0: number, y0: number, x1: number, y1: 
       pts.push(cx, cy - ry, cx + rx, cy + ry, cx - rx, cy + ry)
       break
     case 6:
-      // 直角は、おしはじめの横・いまの所の縦の角。
       pts.push(x0, y0, x0, y1, x1, y1)
       break
     case 7:
@@ -310,7 +306,6 @@ export function shape_pts(kind: number, x0: number, y0: number, x1: number, y1: 
       polygon_pts(pts, cx, cy, rx, ry, 6, 0, 1)
       break
     case 10:
-      // 辺が四角のふちにふれるように、角までの長さをのばす。
       polygon_pts(pts, cx, cy, rx, ry, 8, Math.PI / 8, 1 / Math.cos(Math.PI / 8))
       break
     case 11:
@@ -320,7 +315,6 @@ export function shape_pts(kind: number, x0: number, y0: number, x1: number, y1: 
       bubble_pts(pts, cx, cy, rx, ry)
       break
     case 14:
-      // くも: まるいふくらみが8つ、そのあいだはとがったくぼみ。
       for (let i = 0; i < 96; i++) {
         const a = (i / 96) * Math.PI * 2
         const r = 0.8 + 0.2 * Math.abs(Math.cos(4 * a))
@@ -343,14 +337,12 @@ export function shape_pts(kind: number, x0: number, y0: number, x1: number, y1: 
       break
     }
     case 18:
-      // しずく: 上がとがり、下がまるい。いちばん太い所で四角のはばになるようにのばす。
       for (let i = 0; i < 48; i++) {
         const t = (i / 48) * Math.PI * 2
         pts.push(cx + rx * Math.sin(t) * Math.sin(t / 2) / 0.7698, cy - ry * Math.cos(t))
       }
       break
     case 19:
-      // キラキラ: 4つのとがった先を、内がわへへこんだ線で結ぶ。
       for (let i = 0; i < 64; i++) {
         const t = (i / 64) * Math.PI * 2
         const c = Math.cos(t)
@@ -359,7 +351,6 @@ export function shape_pts(kind: number, x0: number, y0: number, x1: number, y1: 
       }
       break
     case 20:
-      // はな: 花びら5まい (上に1まい)。
       for (let i = 0; i < 120; i++) {
         const a = (i / 120) * Math.PI * 2 - Math.PI / 2
         const r = 0.55 + 0.45 * Math.abs(Math.cos(2.5 * (a + Math.PI / 2)))
@@ -372,7 +363,6 @@ export function shape_pts(kind: number, x0: number, y0: number, x1: number, y1: 
   return pts
 }
 
-// 正 n 角形 (角の向きは start、角までの長さは四角の半分の scale 倍)。
 function polygon_pts(pts: number[], cx: number, cy: number, rx: number, ry: number, n: number, start: number, scale: number): void {
   for (let i = 0; i < n; i++) {
     const a = start + (i * Math.PI * 2) / n
@@ -380,7 +370,6 @@ function polygon_pts(pts: number[], cx: number, cy: number, rx: number, ry: numb
   }
 }
 
-// 角のまるい四角 (角のまるみの半径は r)。
 function round_rect_pts(pts: number[], cx: number, cy: number, rx: number, ry: number, r: number): void {
   const corners = [[rx - r, -(ry - r), -Math.PI / 2], [rx - r, ry - r, 0], [-(rx - r), ry - r, Math.PI / 2], [-(rx - r), -(ry - r), Math.PI]]
   for (const [ox, oy, a0] of corners) {
@@ -391,7 +380,6 @@ function round_rect_pts(pts: number[], cx: number, cy: number, rx: number, ry: n
   }
 }
 
-// 矢印: おしはじめからいまの所へ向かう、太い軸と三角の先。
 function arrow_pts(x0: number, y0: number, x1: number, y1: number): number[] {
   const dx = x1 - x0
   const dy = y1 - y0
@@ -412,7 +400,6 @@ function arrow_pts(x0: number, y0: number, x1: number, y1: number): number[] {
   ]
 }
 
-// ふきだし: だ円の左下から、四角の下のはしまでしっぽをのばす。
 function bubble_pts(pts: number[], cx: number, cy: number, rx: number, ry: number): void {
   const by = cy - ry * 0.15
   const bry = ry * 0.85
@@ -425,7 +412,6 @@ function bubble_pts(pts: number[], cx: number, cy: number, rx: number, ry: numbe
   pts.push(cx - rx * 0.6, cy + ry)
 }
 
-// 月: 外がわのだ円の左の弧と、内がわの細いだ円の弧のあいだ。
 function moon_pts(pts: number[], cx: number, cy: number, rx: number, ry: number): void {
   const ox = cx + rx * 0.35
   const outer = rx * 1.35

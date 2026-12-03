@@ -1,13 +1,6 @@
-// 線や塗りを AI でなめらかにする (β)。Real-ESRGAN の realesr-animevideov3 (BSD-3-Clause, Xintao Wang ほか) を、
-// 白黒むけに入力と出力を1色にまとめたもの (assets/ai/lines-v3.bin) を動かす。
-// WebGPU があればそれで、なければ WebGL2 で、どちらもなければ CPU で (Worker の中で、ゆっくり) 動かす。
-// 明るさの絵 (0〜1、1 が白) から、元の 4 倍の大きさの濃さ (0〜1、1 が黒) を作る。
 
-// 重みのならび: 18 個のたたみこみごとに、重み [出][入][3][3]、かたより [出]、(最後のほかは) PReLU の傾き [出]。
-// k 番目のたたみこみの入力と出力の数は layer_cin[k] と layer_cout[k] (はじめは 1→64、あいだの 16 個は 64→64、最後は 64→16)。
 const layer_count = 18
 
-// たたみこみごとの数の表。はじめは first、最後は last、あいだは middle。
 function layer_table(first: number, middle: number, last: number): Int32Array {
   const out = new Int32Array(layer_count).fill(middle)
   out[0] = first
@@ -18,24 +11,19 @@ function layer_table(first: number, middle: number, last: number): Int32Array {
 const layer_cin = layer_table(1, 64, 64)
 const layer_cout = layer_table(64, 64, 16)
 
-// たたみこみごとの、重み (w)、かたより (b)、傾き (a) の始まりの位置。
 type at_t = { w: number, b: number, a: number }[]
-// WebGPU で動かすときの、デバイスと2つのパイプラインと、重みのバッファ。
 type gpu_t = { device: GPUDevice, conv: GPUComputePipeline, shuffle: GPUComputePipeline, weights: GPUBuffer }
-// WebGL2 で動かすときの、コンテキストと2つのプログラムと、たたみこみごとの重みのテクスチャ。
 type gl_t = { gl: WebGL2RenderingContext, conv: WebGLProgram, shuffle: WebGLProgram, weights: WebGLTexture[] }
-// gpu も gl もなければ CPU で動かす。
 export type ai_net_t = { data: Float32Array, at: at_t, gpu: gpu_t | null, gl: gl_t | null }
 
 const head = 'struct dims { w: u32, h: u32, cin: u32, cout: u32, woff: u32, boff: u32, aoff: u32, act: u32 }'
 
-const conv_code = head + /* wgsl */ `
+const conv_code = head + `
 @group(0) @binding(0) var<uniform> d: dims;
 @group(0) @binding(1) var<storage, read> src: array<f32>;
 @group(0) @binding(2) var<storage, read> wts: array<f32>;
 @group(0) @binding(3) var<storage, read_write> dst: array<f32>;
 
-// 3×3 のたたみこみ (まわりは 0)。1 回に 4 つの出力をまとめて求める。
 @compute @workgroup_size(8, 8, 1)
 fn conv(@builtin(global_invocation_id) id: vec3<u32>) {
   let x = id.x;
@@ -66,13 +54,12 @@ fn conv(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 `
 
-const shuffle_code = head + /* wgsl */ `
+const shuffle_code = head + `
 @group(0) @binding(0) var<uniform> e: dims;
 @group(0) @binding(1) var<storage, read> part: array<f32>;
 @group(0) @binding(2) var<storage, read> base: array<f32>;
 @group(0) @binding(3) var<storage, read_write> out: array<f32>;
 
-// 16 個の出力を 4×4 の点にならべ、入力を足して、線の濃さ (1 - 明るさ) にする。
 @compute @workgroup_size(8, 8, 1)
 fn shuffle(@builtin(global_invocation_id) id: vec3<u32>) {
   let ow = e.w * 4u;
@@ -85,14 +72,12 @@ fn shuffle(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 `
 
-// WebGPU のバッファの使い方 (GPUBufferUsage と GPUMapMode の値)。
 export const map_read = 0x1
 export const copy_src = 0x4
 export const copy_dst = 0x8
 export const use_uniform = 0x40
 export const use_storage = 0x80
 
-// 16 ビットの浮動小数 (重みのファイルの形) を数にする。
 export function half_float(bits: number): number {
   const sign = bits & 0x8000 ? -1 : 1
   const exp = (bits >> 10) & 31
@@ -102,7 +87,6 @@ export function half_float(bits: number): number {
   return sign * 2 ** (exp - 15) * (1 + frac / 1024)
 }
 
-// 重みを読みこむ。WebGPU が使えれば GPU の準備もする。
 export async function ai_open(blob: ArrayBuffer): Promise<ai_net_t> {
   const bits = new Uint16Array(blob)
   const data = new Float32Array(bits.length)
@@ -138,10 +122,6 @@ export async function ai_open(blob: ArrayBuffer): Promise<ai_net_t> {
   return { data: data, at: at, gpu: gpu, gl: gl }
 }
 
-// ── WebGL2 ──
-// 64 の特徴を 4 つずつ RGBA にまとめ、16 組を横にならべた浮動小数のテクスチャ (16w×h) で持つ。
-// 1 回のたたみこみでは、出力の 4 つを 1 点として描く。重みは、出力の組ごとに [かたより, 傾き, 4×4 の行列 × 入力の組 × 9 か所]
-// をならべた 1 行のテクスチャにする (行列は 4 点で、列が入力、行が出力)。
 const gl_vertex = '#version 300 es\nin vec2 p;\nvoid main() { gl_Position = vec4(p, 0.0, 1.0); }'
 const gl_conv = `#version 300 es
 precision highp float;
@@ -191,7 +171,6 @@ void main() {
   color = vec4(1.0 - clamp(v, 0.0, 1.0), 0.0, 0.0, 1.0);
 }`
 
-// シェーダー (kind の種類、中身 text) を作って program につける (うまく作れなければ throw)。
 function gl_attach(gl: WebGL2RenderingContext, program: WebGLProgram, kind: number, text: string): void {
   const shader = gl.createShader(kind)!
   gl.shaderSource(shader, text)
@@ -200,7 +179,6 @@ function gl_attach(gl: WebGL2RenderingContext, program: WebGLProgram, kind: numb
   gl.attachShader(program, shader)
 }
 
-// 頂点のシェーダーと frag から、WebGL2 のプログラムを作る。
 function gl_program(gl: WebGL2RenderingContext, frag: string): WebGLProgram {
   const program = gl.createProgram()!
   gl_attach(gl, program, gl.VERTEX_SHADER, gl_vertex)
@@ -211,7 +189,6 @@ function gl_program(gl: WebGL2RenderingContext, frag: string): WebGLProgram {
   return program
 }
 
-// w×h の、RGBA の浮動小数のテクスチャを作る (data が null なら、中身はまだ決めない)。
 function gl_texture(gl: WebGL2RenderingContext, w: number, h: number, data: Float32Array | null): WebGLTexture {
   const texture = gl.createTexture()!
   gl.bindTexture(gl.TEXTURE_2D, texture)
@@ -221,7 +198,6 @@ function gl_texture(gl: WebGL2RenderingContext, w: number, h: number, data: Floa
   return texture
 }
 
-// k 番目のたたみこみの重みを、WebGL2 で読む形 (出力の組ごとに [かたより, 傾き, 行列…] をならべた 1 行のテクスチャ) にする。
 function gl_weights(gl: WebGL2RenderingContext, data: Float32Array, at: at_t, k: number): WebGLTexture {
   const cin = layer_cin[k]
   const cout = layer_cout[k]
@@ -242,7 +218,6 @@ function gl_weights(gl: WebGL2RenderingContext, data: Float32Array, at: at_t, k:
   return gl_texture(gl, cout / 4 * row, 1, texels)
 }
 
-// WebGL2 の準備をする (浮動小数のテクスチャへ描けなければ null)。
 function gl_open(data: Float32Array, at: at_t): gl_t | null {
   if (typeof OffscreenCanvas === 'undefined') return null
   const gl = new OffscreenCanvas(1, 1).getContext('webgl2')
@@ -258,7 +233,6 @@ function gl_open(data: Float32Array, at: at_t): gl_t | null {
   return { gl: gl, conv: conv, shuffle: shuffle, weights: weights }
 }
 
-// 描きこむ先のテクスチャ (tw×th) を作って、フレームバッファにつなぐ。あとで消すように temps へ入れておく。
 function gl_target(gl: WebGL2RenderingContext, temps: WebGLTexture[], tw: number, th: number): WebGLTexture {
   const t = gl_texture(gl, tw, th, null)
   temps.push(t)
@@ -267,7 +241,6 @@ function gl_target(gl: WebGL2RenderingContext, temps: WebGLTexture[], tw: number
   return t
 }
 
-// WebGL2 で動かす。たたみこみごとに、出力のテクスチャへ描いて、次の入力にする。
 function gl_run(net: gl_t, light: Float32Array, w: number, h: number): Float32Array {
   const gl = net.gl
   const temps: WebGLTexture[] = []
@@ -317,7 +290,6 @@ function gl_run(net: gl_t, light: Float32Array, w: number, h: number): Float32Ar
   }
 }
 
-// WebGPU の準備をする (使えなければ null)。重みは、はじめに GPU のバッファへ写しておく。
 async function gpu_open(data: Float32Array): Promise<gpu_t | null> {
   const nav = globalThis.navigator as Navigator | undefined
   const gpu = nav ? nav.gpu : undefined
@@ -332,9 +304,6 @@ async function gpu_open(data: Float32Array): Promise<gpu_t | null> {
   return { device: device, conv: conv, shuffle: shuffle, weights: weights }
 }
 
-// 明るさの絵 (w×h) から、4w×4h の濃さを作る。
-// 軽くするため、白でない所を囲む四角に、まわり 20 点の余白をつけた所だけを動かす (AI が見るのはまわり 18 点までなので、
-// 余白の外を見なくても結果は同じ)。ほかは白のまま (濃さ 0)。
 export async function ai_run(net: ai_net_t, light: Float32Array, w: number, h: number): Promise<Float32Array> {
   let x0 = w
   let y0 = h
@@ -359,7 +328,6 @@ export async function ai_run(net: ai_net_t, light: Float32Array, w: number, h: n
   const crop = new Float32Array(cw * ch)
   for (let y = 0; y < ch; y++) crop.set(light.subarray((y + cy) * w + cx, (y + cy) * w + cx + cw), y * cw)
   const part = net.gpu ? await gpu_run(net.gpu, net.at, crop, cw, ch) : net.gl ? gl_run(net.gl, crop, cw, ch) : cpu_run(net, crop, cw, ch)
-  // 切り出した四角のふちは、AI には黒いふちに見えるので、絵のある所のまわり 2 点までだけを使う。
   const ax = Math.max(cx, x0 - 2) * 4
   const bx = (Math.min(cx + cw, x1 + 3)) * 4
   for (let y = Math.max(cy, y0 - 2) * 4; y < Math.min(cy + ch, y1 + 3) * 4; y++) {
@@ -369,7 +337,6 @@ export async function ai_run(net: ai_net_t, light: Float32Array, w: number, h: n
   return out
 }
 
-// CPU で動かす。まわりに 0 の1点のふちをつけた形で持ち、たたみこみはずらした行をまとめて足す。
 function cpu_run(net: ai_net_t, light: Float32Array, w: number, h: number): Float32Array {
   const pw = w + 2
   const plane = pw * (h + 2)
@@ -388,7 +355,6 @@ function cpu_run(net: ai_net_t, light: Float32Array, w: number, h: number): Floa
   return out
 }
 
-// CPU で、k 番目のたたみこみを1つ動かす (src も、かえす特徴も、ふちをつけた形で、1つの特徴ごとに plane 点)。
 function cpu_conv(net: ai_net_t, src: Float32Array, w: number, h: number, k: number): Float32Array {
   const data = net.data
   const cin = layer_cin[k]
@@ -425,7 +391,6 @@ function cpu_conv(net: ai_net_t, src: Float32Array, w: number, h: number, k: num
   return dst
 }
 
-// たたみこみの数をわたすユニフォームのバッファ (values は 8 個) を作る。あとで消すように uniforms へ入れておく。
 function gpu_uniform(device: GPUDevice, uniforms: GPUBuffer[], values: number[]): GPUBuffer {
   const buffer = device.createBuffer({ size: 32, usage: use_uniform | copy_dst })
   device.queue.writeBuffer(buffer, 0, Uint32Array.from(values))
@@ -433,7 +398,6 @@ function gpu_uniform(device: GPUDevice, uniforms: GPUBuffer[], values: number[])
   return buffer
 }
 
-// WebGPU で動かす。たたみこみの出力は、2つのバッファへかわるがわる書く。
 async function gpu_run(net: gpu_t, at: at_t, light: Float32Array, w: number, h: number): Promise<Float32Array> {
   const device = net.device
   const n = w * h

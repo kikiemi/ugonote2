@@ -24,9 +24,7 @@ export const t_select = 11
 export const t_lasso = 12
 export const t_paste = 13
 export const t_hand = 14
-// もよう (模様) で手描きするブラシ。ペンと同じペン先で、もようの点だけを塗る。
 export const t_patbrush = 15
-// あとから足した図形。
 export const t_tri = 16
 export const t_rtri = 17
 export const t_diamond = 18
@@ -44,13 +42,11 @@ export const t_drop = 29
 export const t_sparkle = 30
 export const t_flower = 31
 
-// 図形の道具。gfx.ts の shape_pts の図形の番号は、この並びの番号。
 export const shape_tool_list: readonly number[] = [
   t_line, t_rect, t_circle, t_star, t_heart, t_tri, t_rtri, t_diamond, t_pentagon, t_hexagon, t_octagon,
   t_roundrect, t_arrow, t_bubble, t_cloud, t_moon, t_cross, t_bolt, t_drop, t_sparkle, t_flower,
 ]
 
-// 図形の番号 (図形の道具でなければ -1)。
 export function shape_index(tool: number): number {
   for (let i = 0; i < shape_tool_list.length; i++) if (shape_tool_list[i] === tool) return i
   return -1
@@ -347,7 +343,6 @@ export type pen_t = {
   pal_mode: number
   brush: number
   native_tip: number
-  // ペンと模様ブラシのうち、いま使っていないほうの太さとペン先。持ちかえるときに入れかえる。
   tip_mem: { size: number, native_tip: number, brush: number }
   native_eraser: number
   native_paint: number
@@ -422,11 +417,9 @@ export type snd_st_t = {
   se_vol: number
 }
 
-// コマ全体の状態。コマのならび、再生の速さ、A-B 区間、レイヤーのならび・表示・濃さ。
 export type note_state_t = { frames: frame_t[], fps: number, loop_a: number, loop_b: number, lord: number[], lvis: Uint8Array, lalpha: Uint8Array }
 
 export type hist_ent_t = {
-  // op_note: もどす先のコマ全体の状態。
   note?: note_state_t
   paper?: { before: string, after: string, frames: (string | undefined)[] }
   op: number

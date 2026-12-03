@@ -14,7 +14,6 @@ function tile_rows(w: number, rows: number[]): paint_tile_t {
 const normal: paint_tile_t[] = []
 for (const p of pat_table) normal.push(tile_rows(8, p.rows))
 
-// うごくメモ帳3Dのペイント模様。x, y は実機のフレーム座標 (320×240) で判定する。
 function native_bit(pat: number, x: number, y: number): number {
   switch (pat) {
     case 1: return x % 3 === 1 && y % 3 === 1 ? 1 : 0
@@ -31,7 +30,6 @@ function native_bit(pat: number, x: number, y: number): number {
 
 const native_period = [1, 3, 2, 4, 2, 2, 2, 2, 3]
 
-// off はキャンバスの左上が実機フレームのどこにあたるか。3Dは周囲5pxを除いた310×230を描画面にしている。
 function native_tiles(off: number): paint_tile_t[] {
   const tiles: paint_tile_t[] = []
   for (let pat = 0; pat < native_period.length; pat++) {

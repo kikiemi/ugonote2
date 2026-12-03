@@ -126,21 +126,14 @@ export function hist_paper(g: globals_t, after: string): void {
   push_ent(g, { op: op_paper, grp: hist_grp(), paper, f: 0, l: 0, x: 0, y: 0, w: 0, h: 0, before: null, after: null, snap: null, a: 0, b: 0, bytes: 0 })
 }
 
-// いまのコマ全体の状態を取っておく。このあとコマのならびや設定を変えて、hist_note_push で記録する。
-// 中身を変えるコマは、取っておいたコマを書きかえずに、新しいコマへ置きかえること。
 export function hist_note_take(g: globals_t): note_state_t {
   doc_pack_live(g)
   return { frames: g.doc.frames.slice(), fps: g.doc.fps, loop_a: g.doc.loop_a, loop_b: g.doc.loop_b, lord: [...g.doc.lord], lvis: g.doc.lvis.slice(), lalpha: g.doc.lalpha.slice() }
 }
 
-// 続けて同じ変更をしたときに、1回の「もどす」でもどるようにまとめる印 (スライダーを動かしているあいだなど)。0 はまとめない。
 export const hist_merge_hold = 1
-// この時間 (ミリ秒) より間があいたら、まとめない。
 const hist_merge_ms = 1500
 
-// hist_note_take で取っておいた状態へ、1回の「もどす」でもどれるようにする。
-// merge と target (コマの番号など) が直前の記録と同じなら、直前の記録にまとめる (取っておいた状態は直前のもののまま)。
-// op_note の記録では、a にまとめる印、l に target、b に記録した時刻を入れる。
 export function hist_note_push(g: globals_t, before: note_state_t, merge = 0, target = 0): void {
   const now = performance.now()
   const top = undo_stack[undo_stack.length - 1]
@@ -151,14 +144,12 @@ export function hist_note_push(g: globals_t, before: note_state_t, merge = 0, ta
   push_ent(g, { op: op_note, grp: hist_grp(), note: before, f: 0, l: target, x: 0, y: 0, w: 0, h: 0, before: null, after: null, snap: null, a: merge, b: now, bytes: 0 })
 }
 
-// list の中身を from に入れかえ、もとの中身を返す。
 function list_swap(list: Uint8Array, from: Uint8Array): Uint8Array {
   const old = list.slice()
   list.set(from)
   return old
 }
 
-// コマ全体の状態を、記録の中身と入れかえる (もどすときも、やり直すときも同じ)。いまのコマは同じコマのまま。
 function note_swap(g: globals_t, e: hist_ent_t): void {
   const note = e.note as note_state_t
   const id = g.doc.frames[g.doc.cur].id
@@ -181,7 +172,6 @@ function note_swap(g: globals_t, e: hist_ent_t): void {
   if (g.doc.lord.indexOf(g.pen.layer) < 0 && g.doc.lord.length) g.pen.layer = g.doc.lord[0]
 }
 
-// コマ全体を frames に、再生の速さを fps に置きかえて記録する。A-B 区間は同じコマのまま。
 export function hist_note(g: globals_t, frames: frame_t[], fps: number): void {
   const before = hist_note_take(g)
   const marker = (value: number): number => {
@@ -267,7 +257,6 @@ function apply_redo(g: globals_t, e: hist_ent_t): void {
   if (e.op === op_layer_alpha) g.doc.lalpha[e.l] = e.b
 }
 
-// もどせたら 1、コマ全体の状態までもどしたら 2 を返す。もどせなければ 0。
 export function hist_undo(g: globals_t): number {
   if (undo_stack.length === 0) return 0
   const g0 = undo_stack[undo_stack.length - 1].grp
@@ -290,7 +279,6 @@ export function hist_undo(g: globals_t): number {
   return whole ? 2 : 1
 }
 
-// やり直せたら 1、コマ全体の状態までやり直したら 2 を返す。やり直せなければ 0。
 export function hist_redo(g: globals_t): number {
   if (redo_stack.length === 0) return 0
   const g0 = redo_stack[redo_stack.length - 1].grp

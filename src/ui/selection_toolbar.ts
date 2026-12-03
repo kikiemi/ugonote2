@@ -11,8 +11,6 @@ import { toolbar_place, type toolbar_rect_t } from './toolbar_placement'
 
 type globals_ro_t = ReturnType<typeof st>
 
-// マイマークの「選択範囲から登録」で、範囲をえらぶのを待っているか (1)。待つあいだは「マーク登録」を目立たせる。
-// 登録が終わったら、もとの道具にもどしてマイマークを開く。tool はその前に持っていた道具。
 const mark_wait = { on: 0, tool: 0 }
 
 export function mark_wait_start(tool: number): void {
@@ -20,10 +18,8 @@ export function mark_wait_start(tool: number): void {
   mark_wait.tool = tool
 }
 
-// コピーした絵が変わったかどうか (はりつけボタンの見本を描きなおすのに使う)。
 let clip_seen: globals_ro_t['clip'] = null
 
-// はりつけボタンに、コピーした絵の見本を出す。
 function clip_thumbs_draw(): void {
   const img = clip_img()
   for (const cv of document.querySelectorAll<HTMLCanvasElement>('.clip_thumb')) {
@@ -44,7 +40,6 @@ function clip_changed(g: globals_ro_t): void {
   if (g.clip) clip_thumbs_draw()
 }
 
-// 一列に収まらないときは、5列2段にならべる。
 function bar_rows(bar: HTMLElement, room: number): void {
   bar.dataset.rows = '1'
   const need = bar.id === 'flo_bar' ? q('flo_tools').scrollWidth + q('flo_actions').offsetWidth + 20 : bar.scrollWidth
@@ -68,7 +63,6 @@ export function selection_toolbar_render(g: globals_ro_t): void {
   transform.classList.toggle('on', context === 'transform')
   q('paste_btn').hidden = !g.clip
   q('sb_mark').hidden = !normal
-  // 範囲をえらぶ道具をはなれたら、待つのをやめる。
   if (mark_wait.on && context === 'draw' && g.pen.tool !== t_select && g.pen.tool !== t_lasso) mark_wait.on = 0
   q('sb_mark').classList.toggle('wait', !!mark_wait.on)
   q('sb_invert').title = normal ? '選択範囲の色を反転' : '選択範囲の塗りと透明を入れ替え'
@@ -133,7 +127,6 @@ export function selection_toolbar_events(): void {
       mark_wait.on = 0
       dispatch('sel.clear', null)
       tool_pick(mark_wait.tool)
-      // 範囲をけした画面が描きなおされてから開く (範囲の操作が終わると、開いている画面は閉じられるため)。
       requestAnimationFrame(() => requestAnimationFrame(() => pop_open('pop_mark', q('dock_more'))))
     })
   })

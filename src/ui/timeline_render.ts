@@ -75,7 +75,6 @@ function fs_assign(cell: HTMLElement, i: number, head: number): void {
   const fh = cell.querySelector('.fhold') as HTMLElement
   const want_h = f.hold > 1 ? '×' + f.hold : ''
   if (fh.textContent !== want_h) fh.textContent = want_h
-  // このコマで鳴らす効果音。音の番号を色つきの丸で出す。
   let dots = f.se ? ic('sound') : ''
   if (f.se) for (let k = 0; k < 4; k++) if (f.se & (1 << k)) dots += '<i class="d' + k + '">' + (k + 1) + '</i>'
   const fse = cell.querySelector('.fse') as HTMLElement
@@ -127,16 +126,29 @@ export function tl_index_at(client_x: number): number {
   return clamp(Math.round(x / timeline_cell_step - 0.5), 0, Math.max(0, n - 1))
 }
 
+let tl_held = 0
+let tl_seen_head = -1
+let tl_seen_count = -1
+let tl_seen_w = -1
+
+export function tl_hold_set(on: number): void {
+  tl_held = on
+}
+
 function tl_scroll_to_head(): void {
+  if (tl_held) return
   const fs = q('fs')
   const head = anim_playhead()
   const want = head * timeline_cell_step - fs.clientWidth / 2 + timeline_cell_step / 2
   const max = fs.scrollWidth - fs.clientWidth
   const to = clamp(want, 0, Math.max(0, max))
   if (Math.abs(fs.scrollLeft - to) > 1) fs.scrollLeft = to
+  if (!fs.clientWidth) return
+  tl_seen_head = head
+  tl_seen_count = st().doc.frames.length
+  tl_seen_w = fs.clientWidth
 }
 
-// 画面の大きさでコマの幅が変わり (低いPCの画面など)、ならべなおしがいるとき 1。
 export function timeline_step_changed(): number {
   return tl_step() !== timeline_cell_step ? 1 : 0
 }
@@ -145,12 +157,14 @@ export function r_timeline(): void {
   const g = st()
   const n = g.doc.frames.length
   const step = tl_step()
-  // コマの幅が変わったら、ならべてあるコマも全部置きなおす。
-  if (step !== timeline_cell_step) for (const cell of tl_pool) cell.dataset.i = ''
+  const fs = q('fs')
+  const was_step = timeline_cell_step
+  if (step !== was_step) for (const cell of tl_pool) cell.dataset.i = ''
   timeline_cell_step = step
   fs_track().style.width = Math.max(0, n * timeline_cell_step - 7) + 'px'
+  if (step !== was_step && was_step > 0) fs.scrollLeft = fs.scrollLeft * step / was_step
   tl_window(1)
-  tl_scroll_to_head()
+  if (anim_playhead() !== tl_seen_head || n !== tl_seen_count || fs.clientWidth !== tl_seen_w) tl_scroll_to_head()
 }
 
 export function r_thumbs(): void {

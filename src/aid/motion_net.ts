@@ -1,28 +1,16 @@
-// 絵の動きを AI で読む。RIFE v4.26 の IFNet (MIT License, Zhewei Huang ほか) を動かす (assets/ai/motion-v426.bin)。
-// 2枚の絵と時間 t から、t の時の絵の点が、前の絵と後の絵のどこにあったか (動きのマップ) を求める。
-// WebGPU があればそれで、なければ CPU で (Worker の中で、ゆっくり) 動かす。
-// 計算のならびは1回だけ組み立てて (plan_t)、それを GPU か CPU がくり返し実行する。
 
 import { copy_dst, copy_src, half_float, map_read, use_storage, use_uniform } from '../flipnote/ai_lines'
 
-// 重みのならび: たたみこみは 重み [出][入][3][3]、かたより [出]。残差のたたみこみは、そのあとに beta [出]。
-// 逆たたみこみは 重み [出][入][4][4]、かたより [出]。
-// 4 つで絵の特徴を作り、そのあと段 (block) ごとに、たたみこみ 2 つ、残差 8 つ、逆たたみこみ 1 つがならぶ。
 type layer_t = { cin: number, cout: number, w: number, b: number, a: number }
 
-// 段ごとの、中の特徴の数と入力の数と、絵をちぢめる割合。
 const block_c = Int32Array.of(192, 128, 96, 64, 32)
 const block_in = Int32Array.of(15, 28, 28, 28, 28)
 const block_scale = Int32Array.of(16, 8, 4, 2, 1)
 const block_n = 5
 const res_n = 8
-// 絵の特徴を作るたたみこみの数。段の重みは、そのあとからならぶ。
 const head_n = 4
-// 段ごとの層の数。
 const block_layers = 2 + res_n + 1
-// 段の出力の数 (動き 4、重なり 1、次の段へわたす特徴 8)。
 const out_c = 13
-// 絵の大きさは、この倍数にする。
 export const net_align = 64
 
 const op_conv = 0
@@ -33,28 +21,21 @@ const op_warp = 4
 const op_mix = 5
 const op_copy = 6
 
-// 計算の1つ。dst, src, other はテンソルの番号。
-// conv, deconv: layer は重み、stride は歩幅、act は活性化、res は残差。warp: other は動き、from はその中の位置。
-// mix: dst = src × ka + other × kb。copy: src の from から count 個を、dst の to へ写す。
 type op_t = { kind: number, dst: number, src: number, other: number, layer: number, stride: number, act: number, res: number, ka: number, kb: number, from: number, to: number, count: number, group: GPUBindGroup | null }
-// 絵のならび (c 個の面、1 面は w×h)。data か buf のどちらかに入る。
 type tensor_t = { c: number, w: number, h: number, data: Float32Array | null, buf: GPUBuffer | null }
-// 組み立てた計算。img0, img1, time は入力、out は出力 (5 面) のテンソルの番号。
 type plan_t = { w: number, h: number, tensors: tensor_t[], ops: op_t[], img0: number, img1: number, time: number, out: number, read: GPUBuffer | null }
-// WebGPU のデバイスとパイプラインと重みのバッファ。
 type gpu_t = { device: GPUDevice, pipes: GPUComputePipeline[], weights: GPUBuffer }
 
 export type motion_net_t = { data: Float32Array, layers: layer_t[], gpu: gpu_t | null, plans: Map<number, plan_t> }
 
 const head = 'struct dims { w: u32, h: u32, ow: u32, oh: u32, cin: u32, cout: u32, stride: u32, woff: u32, boff: u32, aoff: u32, act: u32, res: u32 }'
 
-const conv_code = head + /* wgsl */ `
+const conv_code = head + `
 @group(0) @binding(0) var<uniform> d: dims;
 @group(0) @binding(1) var<storage, read> src: array<f32>;
 @group(0) @binding(2) var<storage, read> wts: array<f32>;
 @group(0) @binding(3) var<storage, read_write> dst: array<f32>;
 
-// 3×3 のたたみこみ (まわりは 0)。1 回に 4 つの出力をまとめて求める。
 @compute @workgroup_size(8, 8, 1)
 fn conv(@builtin(global_invocation_id) id: vec3<u32>) {
   let x = id.x;
@@ -89,13 +70,12 @@ fn conv(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 `
 
-const deconv_code = head + /* wgsl */ `
+const deconv_code = head + `
 @group(0) @binding(0) var<uniform> d: dims;
 @group(0) @binding(1) var<storage, read> src: array<f32>;
 @group(0) @binding(2) var<storage, read> wts: array<f32>;
 @group(0) @binding(3) var<storage, read_write> dst: array<f32>;
 
-// 4×4 で 2 倍にする逆たたみこみ。出力の 1 点には、入力の 4 点がかかわる。
 @compute @workgroup_size(8, 8, 1)
 fn deconv(@builtin(global_invocation_id) id: vec3<u32>) {
   let x = id.x;
@@ -126,12 +106,11 @@ fn deconv(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 `
 
-const shuffle_code = head + /* wgsl */ `
+const shuffle_code = head + `
 @group(0) @binding(0) var<uniform> d: dims;
 @group(0) @binding(1) var<storage, read> src: array<f32>;
 @group(0) @binding(2) var<storage, read_write> dst: array<f32>;
 
-// 4 面を 2×2 の点にならべて、たて横 2 倍の 1 面にする。
 @compute @workgroup_size(8, 8, 1)
 fn shuffle(@builtin(global_invocation_id) id: vec3<u32>) {
   if (id.x >= d.ow || id.y >= d.oh || id.z >= d.cout) { return; }
@@ -140,7 +119,7 @@ fn shuffle(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 `
 
-const resize_code = head + /* wgsl */ `
+const resize_code = head + `
 @group(0) @binding(0) var<uniform> d: dims;
 @group(0) @binding(1) var<storage, read> src: array<f32>;
 @group(0) @binding(2) var<storage, read_write> dst: array<f32>;
@@ -151,7 +130,6 @@ fn at(c: u32, x: i32, y: i32) -> f32 {
   return src[(c * d.h + yy) * d.w + xx];
 }
 
-// まわりの 4 点から大きさを変える。
 @compute @workgroup_size(8, 8, 1)
 fn resize(@builtin(global_invocation_id) id: vec3<u32>) {
   if (id.x >= d.ow || id.y >= d.oh || id.z >= d.cout) { return; }
@@ -168,7 +146,7 @@ fn resize(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 `
 
-const warp_code = head + /* wgsl */ `
+const warp_code = head + `
 @group(0) @binding(0) var<uniform> d: dims;
 @group(0) @binding(1) var<storage, read> src: array<f32>;
 @group(0) @binding(2) var<storage, read> flow: array<f32>;
@@ -180,7 +158,6 @@ fn at(c: u32, x: i32, y: i32) -> f32 {
   return src[(c * d.h + yy) * d.w + xx];
 }
 
-// 動きのマップに合わせて絵をずらす。stride が動きの面の位置。
 @compute @workgroup_size(8, 8, 1)
 fn warp(@builtin(global_invocation_id) id: vec3<u32>) {
   if (id.x >= d.w || id.y >= d.h || id.z >= d.cout) { return; }
@@ -199,7 +176,7 @@ fn warp(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 `
 
-const mix_code = /* wgsl */ `
+const mix_code = `
 struct dims { n: u32, ka: f32, kb: f32 }
 @group(0) @binding(0) var<uniform> d: dims;
 @group(0) @binding(1) var<storage, read> a: array<f32>;
@@ -213,7 +190,6 @@ fn blend(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 `
 
-// 重みの表を作る。
 function layers_make(): layer_t[] {
   const out: layer_t[] = []
   let p = 0
@@ -240,13 +216,11 @@ function layers_make(): layer_t[] {
   return out
 }
 
-// 重みの数。
 function layers_total(layers: layer_t[]): number {
   const last = layers[layers.length - 1]
   return last.a
 }
 
-// 重みを読みこむ。WebGPU が使えれば GPU の準備もする。
 export async function motion_net_open(blob: ArrayBuffer): Promise<motion_net_t> {
   const bits = new Uint16Array(blob)
   const data = new Float32Array(bits.length)
@@ -266,7 +240,6 @@ function pipe_make(device: GPUDevice, code: string, entry: string): GPUComputePi
   return device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: entry } })
 }
 
-// WebGPU の準備をする (使えなければ null)。パイプラインは計算の種類 (op_conv など) の順。
 async function gpu_open(data: Float32Array): Promise<gpu_t | null> {
   const nav = globalThis.navigator as Navigator | undefined
   const gpu = nav ? nav.gpu : undefined
@@ -287,7 +260,6 @@ async function gpu_open(data: Float32Array): Promise<gpu_t | null> {
   return { device, pipes, weights }
 }
 
-// GPU で動かすか。
 export function motion_net_fast(net: motion_net_t): number {
   return net.gpu ? 1 : 0
 }
@@ -323,7 +295,6 @@ function emit_warp(p: plan_t, dst: number, src: number, flow: number, from: numb
   p.ops.push(op)
 }
 
-// dst = a × ka + b × kb。
 function emit_mix(p: plan_t, dst: number, a: number, ka: number, b: number, kb: number): void {
   const op = op_new(op_mix, dst, a)
   op.other = b
@@ -332,7 +303,6 @@ function emit_mix(p: plan_t, dst: number, a: number, ka: number, b: number, kb: 
   p.ops.push(op)
 }
 
-// src の from 面から count 面を、dst の to 面へ写す。
 function emit_copy(p: plan_t, dst: number, to: number, src: number, from: number, count: number): void {
   const op = op_new(op_copy, dst, src)
   op.from = from
@@ -341,7 +311,6 @@ function emit_copy(p: plan_t, dst: number, to: number, src: number, from: number
   p.ops.push(op)
 }
 
-// list のテンソルの面をつないで dst へ入れる。
 function emit_join(p: plan_t, dst: number, list: number[]): void {
   let to = 0
   for (let i = 0; i < list.length; i++) {
@@ -351,7 +320,6 @@ function emit_join(p: plan_t, dst: number, list: number[]): void {
   }
 }
 
-// 絵から特徴を作る。
 function emit_head(p: plan_t, img: number): number {
   const w = p.w >> 1
   const h = p.h >> 1
@@ -366,8 +334,6 @@ function emit_head(p: plan_t, img: number): number {
   return out
 }
 
-// 段 k を組み立てる。input は全面の大きさの入力、flow はこれまでの動き (はじめの段では -1)。
-// 結果 (動き 4、重なり 1、特徴 8) は全面の大きさのテンソル up に入る。
 function emit_block(p: plan_t, k: number, input: number, flow: number, up: number): void {
   const scale = block_scale[k]
   const c = block_c[k]
@@ -411,7 +377,6 @@ function emit_block(p: plan_t, k: number, input: number, flow: number, up: numbe
   if (scale > 1) p.ops.push(op_new(op_resize, up, done))
 }
 
-// w×h の絵で動かす計算を組み立てる。
 function plan_make(net: motion_net_t, w: number, h: number): plan_t {
   const p: plan_t = { w, h, tensors: [], ops: [], img0: 0, img1: 0, time: 0, out: 0, read: null }
   p.img0 = tensor(p, 3, w, h)
@@ -463,7 +428,6 @@ function cpu_alloc(t: tensor_t): void {
   t.data = new Float32Array(t.c * t.w * t.h)
 }
 
-// テンソルのバッファとユニフォームを作り、計算ごとのバインドグループを用意する。
 function gpu_bind(net: motion_net_t, gpu: gpu_t, p: plan_t): void {
   const device = gpu.device
   for (let i = 0; i < p.tensors.length; i++) {
@@ -505,7 +469,6 @@ function gpu_bind(net: motion_net_t, gpu: gpu_t, p: plan_t): void {
   }
 }
 
-// 計算を1回まわす。GPU を長く独り占めしないよう、いくつかずつに分けて送る。
 async function gpu_run(gpu: gpu_t, p: plan_t): Promise<Float32Array> {
   const device = gpu.device
   let encoder = device.createCommandEncoder()
@@ -565,7 +528,6 @@ function cpu_conv(net: motion_net_t, op: op_t, src: tensor_t, dst: tensor_t): vo
         const k = data[at.w + (o * cin + c) * 9 + t]
         const kx = t % 3 - 1
         const ky = (t - t % 3) / 3 - 1
-        // はみ出さない x の範囲。
         const x0 = Math.max(0, Math.ceil(-kx / stride))
         const x1 = Math.min(ow, Math.ceil((w - kx) / stride))
         for (let y = 0; y < oh; y++) {
@@ -611,7 +573,6 @@ function cpu_deconv(net: motion_net_t, op: op_t, src: tensor_t, dst: tensor_t): 
         const k = data[at.w + (o * cin + c) * 16 + t]
         const kx = t & 3
         const ky = t >> 2
-        // はみ出さない入力の x の範囲。
         const x0 = kx ? 0 : 1
         const x1 = kx === 3 ? w - 1 : w
         for (let iy = 0; iy < h; iy++) {
@@ -647,7 +608,6 @@ function cpu_shuffle(src: tensor_t, dst: tensor_t): void {
   }
 }
 
-// 面 c の (u, v) の値を、まわりの 4 点から求める。
 function cpu_bilinear(input: Float32Array, c: number, w: number, h: number, u: number, v: number): number {
   const x0 = Math.floor(u)
   const y0 = Math.floor(v)
@@ -725,8 +685,6 @@ function cpu_run(net: motion_net_t, p: plan_t): Float32Array {
   return (p.tensors[p.out].data as Float32Array).slice()
 }
 
-// 2枚の絵 (r, g, b の 3 面、それぞれ w×h、0〜1。w, h は net_align の倍数) と時間 t から、動きのマップを求める。
-// 返すのは 5 面: t の時の点が前の絵のどこにあったか (x, y の差)、後の絵のどこにあったか (x, y の差)、重なり。
 export async function motion_net_read(net: motion_net_t, a: Float32Array, b: Float32Array, w: number, h: number, t: number): Promise<Float32Array> {
   const key = w * 65536 + h
   let plan = net.plans.get(key)

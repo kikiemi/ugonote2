@@ -1,4 +1,3 @@
-// 画像を、うごメモ (PPM / KWZ) の色と点だけの絵にする。
 
 import { kwz_canvas_h, kwz_canvas_w } from '../codec/kwzgeom'
 import { ppm_h, ppm_w } from '../codec/ppm'
@@ -32,14 +31,11 @@ export type flip_image_result_t = {
   ppm_pens: [number, number] | null
 }
 
-// 入力の絵の、光の強さにそった RGB (1点 3 つ) と、すきとおらなさ (0〜1)。
 type prepared_source_t = {
   rgb: Float32Array
   alpha: Float32Array
 }
 
-// 使う色。palette は色の表、palette_indices は描くのに使ってよい色の番号、
-// layer_of は色ごとのレイヤー (1 から。-1 はレイヤーに入れない)、word_of は色ごとのつめた RGBA。
 type palette_setup_t = {
   paper: number
   palette: readonly rgb_t[]
@@ -49,15 +45,12 @@ type palette_setup_t = {
   ppm_pens: [number, number] | null
 }
 
-// 紙の色に重ねた1点の色 (光の強さにそった値)。
 type mix_t = { r: number, g: number, b: number }
 
-// sRGB の値 (0〜1) を、光の強さにそった値にする。
 function srgb_to_linear(value: number): number {
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
 }
 
-// 入力の絵に、あざやかさとコントラストをかけて、光の強さにそった RGB とすきとおらなさにする。
 function prepare_source(input: flip_image_input_t): prepared_source_t {
   const pixel_count = input.width * input.height
   const rgb = new Float32Array(pixel_count * 3)
@@ -85,7 +78,6 @@ function prepare_source(input: flip_image_input_t): prepared_source_t {
   return { rgb: rgb, alpha: alpha }
 }
 
-// 色の表を、光の強さにそった値 (1色 3 つ) にする。
 function palette_linear(colors: readonly rgb_t[]): Float32Array {
   const out = new Float32Array(colors.length * 3)
   for (let index = 0; index < colors.length; index++) {
@@ -97,7 +89,6 @@ function palette_linear(colors: readonly rgb_t[]): Float32Array {
   return out
 }
 
-// (r, g, b) と、表の index 番の色とのちがい。目の感じ方にあわせて、緑を重く、青を軽く見る。
 function color_error(r: number, g: number, b: number, palette: Float32Array, index: number): number {
   const offset = index * 3
   const dr = r - palette[offset]
@@ -106,7 +97,6 @@ function color_error(r: number, g: number, b: number, palette: Float32Array, ind
   return dr * dr * 0.25 + dg * dg * 0.62 + db * db * 0.13
 }
 
-// 点 pixel の色を、表の paper 番の色 (紙) の上に重ねた色。
 function blended(prepared: prepared_source_t, pixel: number, paper: number, palette: Float32Array): mix_t {
   const source = pixel * 3
   const paper_offset = paper * 3
@@ -119,8 +109,6 @@ function blended(prepared: prepared_source_t, pixel: number, paper: number, pale
   }
 }
 
-// PPM の紙の色と2つのペンの色を選ぶ。紙とペンの3色だけで描いたときに、元の絵にいちばん近くなる組にする
-// (点が多ければ、間引いて見る)。
 function ppm_setup(prepared: prepared_source_t, requested_paper: number): palette_setup_t {
   const linear = palette_linear(ppm_colors)
   const papers = requested_paper === 0 || requested_paper === 1 ? [requested_paper] : [0, 1]
@@ -156,7 +144,6 @@ function ppm_setup(prepared: prepared_source_t, requested_paper: number): palett
   return { paper: best_paper, palette: ppm_colors, palette_indices: [best_paper, best_pair[0], best_pair[1]], layer_of: layer_of, word_of: word_of, ppm_pens: best_pair }
 }
 
-// KWZ の紙の色。決められていなければ、点ごとにいちばん近い紙の色を数えて、いちばん多い色にする。
 function kwz_paper(prepared: prepared_source_t, requested_paper: number): number {
   if (Number.isInteger(requested_paper) && requested_paper >= 0 && requested_paper < kwz_colors.length) return requested_paper
   const linear = palette_linear(kwz_colors)
@@ -180,7 +167,6 @@ function kwz_paper(prepared: prepared_source_t, requested_paper: number): number
   return best
 }
 
-// KWZ の色の使い方。どの色も使ってよく、色ごとのレイヤーは kwz_layer_pairs のとおり (紙の色はレイヤーに入れない)。
 function kwz_setup(prepared: prepared_source_t, requested_paper: number): palette_setup_t {
   const paper = kwz_paper(prepared, requested_paper)
   const layer_of = new Int8Array(kwz_colors.length).fill(-1)
@@ -194,7 +180,6 @@ function kwz_setup(prepared: prepared_source_t, requested_paper: number): palett
   return { paper: paper, palette: kwz_colors, palette_indices: [0, 1, 2, 3, 4, 5], layer_of: layer_of, word_of: word_of, ppm_pens: null }
 }
 
-// ディザに足す小さなゆらぎ (点とコマで決まる値)。平らな所に、決まった模様が出ないようにする。
 function noise_value(x: number, y: number, frame: number): number {
   let value = Math.imul(x + 1, 0x1f123bb5) ^ Math.imul(y + 1, 0x5f356495) ^ Math.imul(frame + 1, 0x6c8e9cf5)
   value ^= value >>> 15
@@ -203,7 +188,6 @@ function noise_value(x: number, y: number, frame: number): number {
   return ((value >>> 0) / 4294967296 - 0.5) * 0.026
 }
 
-// 点 (target_x, target_y) へ、ちがい (er, eg, eb) の weight 倍を足す (絵の外ならなにもしない)。
 function add_error(error: Float32Array, width: number, height: number, target_x: number, target_y: number, weight: number, er: number, eg: number, eb: number): void {
   if (target_x < 0 || target_x >= width || target_y < 0 || target_y >= height) return
   const offset = (target_y * width + target_x) * 3
@@ -212,7 +196,6 @@ function add_error(error: Float32Array, width: number, height: number, target_x:
   error[offset + 2] += eb * weight
 }
 
-// 点 (x, y) の色のちがいを、まだ見ていないとなりの点へ分ける (Floyd–Steinberg)。direction は、その行を進む向き。
 function add_spatial(error: Float32Array, width: number, height: number, x: number, y: number, direction: number, er: number, eg: number, eb: number): void {
   add_error(error, width, height, x + direction, y, 7 / 16, er, eg, eb)
   add_error(error, width, height, x - direction, y + 1, 3 / 16, er, eg, eb)
@@ -220,7 +203,6 @@ function add_spatial(error: Float32Array, width: number, height: number, x: numb
   add_error(error, width, height, x + direction, y + 1, 1 / 16, er, eg, eb)
 }
 
-// 入力の大きさ、点の数、コマの数を確かめる (合わなければ RangeError)。
 function validate_input(input: flip_image_input_t): void {
   const expected = input.format === 'ppm' ? [ppm_w, ppm_h] : [kwz_canvas_w, kwz_canvas_h]
   if (input.width !== expected[0] || input.height !== expected[1]) throw new RangeError('invalid Flipnote image dimensions')
@@ -228,8 +210,6 @@ function validate_input(input: flip_image_input_t): void {
   if (!Number.isInteger(input.frames) || input.frames < 1 || input.frames > 16) throw new RangeError('invalid Flipnote image frame count')
 }
 
-// 絵を、うごメモの色だけで描いた frames 枚のコマにする。ディザは行を進む向きをコマごとにかえ、ちがいをコマのあいだでも
-// 持ちこす (コマが入れかわって見えたとき、元の色に近く見えるように)。
 export function flip_image_convert(input: flip_image_input_t): flip_image_result_t {
   validate_input(input)
   const prepared = prepare_source(input)

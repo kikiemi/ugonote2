@@ -91,11 +91,25 @@ export function download_blob(blob: Blob, name: string): void {
 
 let file_pick_input: HTMLInputElement | null = null
 
+function file_pick_phone(): number {
+  if (typeof navigator === 'undefined') return 0
+  const ua = navigator.userAgent
+  if (/iPhone|iPad|iPod|Android/i.test(ua)) return 1
+  return /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? 1 : 0
+}
+
 function file_pick_accept(accept: string): string {
   const entries = accept.split(',').map(entry => entry.trim()).filter(entry => entry.length > 0)
   if (!entries.length) return ''
-  for (const entry of entries) if (entry.charCodeAt(0) !== 46) return entries.join(',')
-  return ''
+  let has_ext = 0
+  let has_type = 0
+  for (const entry of entries) {
+    if (entry.charCodeAt(0) === 46) has_ext = 1
+    else has_type = 1
+  }
+  if (!has_type) return ''
+  if (has_ext && file_pick_phone()) return ''
+  return entries.join(',')
 }
 
 function file_pick_dispose(input: HTMLInputElement): void {

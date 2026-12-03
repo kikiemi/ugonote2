@@ -16,60 +16,43 @@ import { modal_close, modal_progress, modal_set_cleanup } from './modal'
 import { sheet_open } from './sheet'
 import { choices, range_row, switch_row } from './templates/parts'
 
-// 動かすものの決め方。
 const how_auto = 0
 const how_ring = 1
 const how_layer = 2
 
-// コマの使い方。
 const use_add = 0
 const use_over = 1
 
-// 枚数の上限。
 const count_max = 30
-// 指を動かした距離がこれより短ければ (画面の点)、タップとして数える。
 const tap_most = 8
-// タップがものからこれだけ (画面の点) はずれても、そのものを選ぶ。
 const tap_reach = 14
-// 見本で、さいごのコマのあとに止まる秒数。
 const rest_seconds = 0.6
-// 横にならべるときに、操作の側に残す幅。
 const controls_side = 280
-// 輪の中の絵のうち、これより多くが「もの」なら、背景のレイヤーを切りとらない。
 const ring_thing_least = 0.25
 
 const path_color = '#FF6600'
 
-// 前に選んだもの。
 const path_choice = { use: use_add, count: 8, ease: ease_even, turn: 0, size: 100 }
 
-// 動かす絵。mask が null ならレイヤー全体を動かす。src はもとのコマの点、piece は切りぬいた絵。
 type cut_t = { layer: number, mask: Uint8Array | null, src: Uint32Array | null, piece: HTMLCanvasElement | null }
 
-// 1枚分の動き。at は絵をとるコマ、u はみちすじの進み具合、ticks はそこまでの時間。
 type step_t = { at: number, u: number, ticks: number }
 
-// 画面の状態。
 type view_t = {
   source: number
-  // 読める絵のあるレイヤーの番号 (下から順) と、その点。
   ids: number[]
   pixels: Uint32Array[]
   map: thing_map_t
   how: number
-  // 自動で選んでいるものの番号。
   picks: number[]
-  // かこんだ線。only が 0 以上なら、そのレイヤーだけを切りとる。
   ring: number[] | null
   only: number
   layer: number
   path: path_t | null
   cuts: cut_t[]
-  // 回すときの中心。
   cx: number
   cy: number
   steps: step_t[]
-  // コマとレイヤーごとの絵。canvases はもとの絵、hollows は動かす絵をぬいた絵。
   canvases: Map<number, HTMLCanvasElement | null>
   hollows: Map<number, HTMLCanvasElement | null>
 }
@@ -101,7 +84,6 @@ function layer_canvas(v: view_t, i: number, l: number): HTMLCanvasElement | null
   return canvas
 }
 
-// 動かす絵をぬいた絵。ほかのコマでは、もとのコマと同じ点だけをぬく。
 function hollow_canvas(v: view_t, cut: cut_t, i: number): HTMLCanvasElement | null {
   const g = st()
   const key = layer_key(i, cut.layer)
@@ -120,7 +102,6 @@ function hollow_canvas(v: view_t, cut: cut_t, i: number): HTMLCanvasElement | nu
   return canvas
 }
 
-// 動かすレイヤーを描く。絵をぬいた上へ、動かした絵を置く。
 function cut_draw(x: CanvasRenderingContext2D, v: view_t, cut: cut_t, step: step_t): void {
   const pose = [0, 0, 0]
   if (v.path) path_at(v.path, step.u, pose)
@@ -131,7 +112,6 @@ function cut_draw(x: CanvasRenderingContext2D, v: view_t, cut: cut_t, step: step
   if (hollow) x.drawImage(hollow, 0, 0)
   if (!piece) return
   x.save()
-  // 向きも大きさも変えなければ、絵がぼけないよう点の上に置く。
   if (!turn && scale === 1) {
     x.imageSmoothingEnabled = false
     x.drawImage(piece, Math.round(pose[0]), Math.round(pose[1]))
@@ -147,7 +127,6 @@ function cut_draw(x: CanvasRenderingContext2D, v: view_t, cut: cut_t, step: step
   x.restore()
 }
 
-// step の絵を全部のレイヤーで描く。cuts のレイヤーだけ、絵を動かす。
 function picture_draw(x: CanvasRenderingContext2D, v: view_t, step: step_t, cuts: readonly cut_t[]): void {
   const g = st()
   x.fillStyle = doc_frame_paper(step.at)
@@ -169,7 +148,6 @@ function picture_draw(x: CanvasRenderingContext2D, v: view_t, step: step_t, cuts
   x.globalAlpha = 1
 }
 
-// 薄いふちの点も、となりが動く絵なら一緒に動かす。
 function mask_soften(px: Uint32Array, mask: Uint8Array, w: number): void {
   const soft: number[] = []
   for (let i = w; i < px.length - w; i++) {
@@ -179,7 +157,6 @@ function mask_soften(px: Uint32Array, mask: Uint8Array, w: number): void {
   for (let k = 0; k < soft.length; k++) mask[soft[k]] = 1
 }
 
-// mask の絵を切りぬいて、動かす絵にする。
 function cut_add(v: view_t, a: number, mask: Uint8Array): void {
   const g = st()
   const px = v.pixels[a]
@@ -194,7 +171,6 @@ function cut_add(v: view_t, a: number, mask: Uint8Array): void {
   if (any) v.cuts.push({ layer: v.ids[a], mask, src: px, piece: canvas_from(words, g.doc.w, g.doc.h) })
 }
 
-// かこんだ線の中の絵を切りとる。背景のレイヤーをまきこまないよう、ものがあればものだけにする。
 function cuts_ring(v: view_t): void {
   const g = st()
   const n = g.doc.w * g.doc.h
@@ -222,7 +198,6 @@ function cuts_ring(v: view_t): void {
   }
 }
 
-// x, y に絵があるか。
 function ink_at(v: view_t, x: number, y: number): number {
   const g = st()
   const px = Math.round(x)
@@ -232,7 +207,6 @@ function ink_at(v: view_t, x: number, y: number): number {
   return 0
 }
 
-// 動かす絵の中心。
 function center_find(v: view_t): void {
   const g = st()
   let x0 = g.doc.w
@@ -259,7 +233,6 @@ function center_find(v: view_t): void {
   v.cy = x1 < x0 ? g.doc.h / 2 : (y0 + y1 + 1) / 2
 }
 
-// 動かすものが変わったときに、動かす絵を作りなおす。
 function cuts_make(v: view_t): void {
   const g = st()
   v.cuts = []
@@ -277,7 +250,6 @@ function cuts_make(v: view_t): void {
   center_find(v)
 }
 
-// 動く順の表を作る。1つめは動く前の絵。
 function steps_make(v: view_t): void {
   const g = st()
   const count = path_choice.count
@@ -295,14 +267,12 @@ function steps_make(v: view_t): void {
   }
 }
 
-// いまのコマの使い方で作れる枚数の上限。
 function count_limit(v: view_t): number {
   const g = st()
   if (path_choice.use === use_over) return Math.min(count_max, g.doc.frames.length - 1 - v.source)
   return Math.min(count_max, mode_frame_limit(g.doc.mode) - g.doc.frames.length)
 }
 
-// コマを作って入れる。
 function path_build(v: view_t): void {
   const g = st()
   const steps = v.steps
@@ -356,7 +326,6 @@ function path_build(v: view_t): void {
   step()
 }
 
-// 動かすものが見えるように、まわりを薄くする。
 function target_draw(x: CanvasRenderingContext2D, v: view_t): void {
   const g = st()
   x.fillStyle = 'rgba(255,255,255,0.72)'
@@ -368,7 +337,6 @@ function target_draw(x: CanvasRenderingContext2D, v: view_t): void {
   }
 }
 
-// みちすじと、コマごとの位置の印を描く。s は絵の1点の大きさ、unit は画面の1点の大きさ。
 function path_draw(x: CanvasRenderingContext2D, v: view_t, s: number, unit: number): void {
   const p = v.path
   if (!p) return
@@ -398,7 +366,6 @@ function path_draw(x: CanvasRenderingContext2D, v: view_t, s: number, unit: numb
   }
 }
 
-// 指でなぞっている線を描く。
 function stroke_draw(x: CanvasRenderingContext2D, pts: readonly number[], s: number, unit: number, close: number): void {
   if (pts.length < 4) return
   x.setTransform(s, 0, 0, s, 0, 0)
@@ -415,7 +382,6 @@ function stroke_draw(x: CanvasRenderingContext2D, pts: readonly number[], s: num
   x.setLineDash([])
 }
 
-// 絵の下に出す案内。
 function caption_text(v: view_t, ringing: number, stuck: number): string {
   if (stuck) return '背景とつながっています。指でかこんでください'
   if (ringing) return '動かすものを指でかこんでください'
@@ -427,7 +393,6 @@ function caption_text(v: view_t, ringing: number, stuck: number): string {
   return v.how === how_auto ? 'タップで選び直せます。なぞると道を引き直せます' : 'なぞると、みちすじを引き直せます'
 }
 
-// ノーマルモードの便利機能。ものを選んで、なぞった道にそって動かす。
 export function modal_aid_path(): void {
   if (!aid_allowed()) return
   if (st().flo.kind) dispatch('flo.confirm', null)
@@ -456,7 +421,6 @@ export function modal_aid_path(): void {
     layer: ids.includes(g.pen.layer) ? g.pen.layer : ids[ids.length - 1], path: null, cuts: [], cx: 0, cy: 0, steps: [],
     canvases: new Map(), hollows: new Map(),
   }
-  // 選択範囲があれば、それを動かす。
   if (g.sel.has) {
     v.how = how_ring
     v.only = ids.includes(g.pen.layer) ? g.pen.layer : -1
@@ -519,15 +483,12 @@ export function modal_aid_path(): void {
   const size_range = query<HTMLInputElement>(box, '#mp_size')
   const turn_switch = query(box, '#mp_turn')
   const x = view.getContext('2d') as CanvasRenderingContext2D
-  // 絵の1点の大きさ (キャンバスの点)。
   let scale = 1
-  // 画面の1点の大きさ (絵の点)。
   let unit = 1
   let raf = 0
   let drag = 0
   let drag_id = 0
   let ringing = 0
-  // 自動では分けられなかった絵から、みちすじを引いたとき。
   let stuck = 0
   let moved = 0
   let stroke: number[] = []

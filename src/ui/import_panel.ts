@@ -90,31 +90,51 @@ export function video_open_selected(file: File): void {
   })
 }
 
+const flip_none = 0
+const flip_ppm = 1
+const flip_kwz = 2
+
+async function flip_kind(file: File): Promise<number> {
+  if (/\.ppm$/i.test(file.name)) return flip_ppm
+  if (/\.kwz$/i.test(file.name)) return flip_kwz
+  try {
+    const b = new Uint8Array(await file.slice(0, 4).arrayBuffer())
+    if (b.length < 4) return flip_none
+    const head = String.fromCharCode(b[0], b[1], b[2], b[3])
+    if (head === 'PARA') return flip_ppm
+    if (head.slice(0, 3) === 'KFH') return flip_kwz
+  } catch (error) {
+    report_warning('ファイルの先頭を読めませんでした', error)
+  }
+  return flip_none
+}
+
 export function file_open_any(): void {
   file_pick('.ugn2,.kwz,.ppm,video/*,.mp4,.mov,.m4v,.webm,.mkv', file => {
-    if (file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name)) video_open_selected(file)
-    else if (/\.(kwz|ppm)$/i.test(file.name)) flip_open_selected(file)
-    else file_open_selected(file)
+    if (file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name)) {
+      video_open_selected(file)
+      return
+    }
+    void flip_kind(file).then(kind => {
+      if (kind !== flip_none) flip_open_selected(file, kind === flip_ppm ? 1 : 0)
+      else file_open_selected(file)
+    })
   })
 }
 
-// 通常モードで開くときの画質。いまのキャンバスが通常モードの画質ならそれに合わせ、うごメモの実寸などなら低画質にする。
 function flip_normal_res(): string {
   const res = st().doc.res
   return ['low', 'mid', 'hd', '4k'].includes(res) ? res : 'low'
 }
 
-// 通常モードで開くときの紙のかたち (元の比率 4:3 か、画面全体)。この画面を開いているあいだは、前に選んだものを使う。
 let flip_shape = '4:3'
 
-// フルスクリーンにしたときの画面の大きさ (いまの向き)。端末によっては縦向きのままの大きさが返るので、向きに合わせて入れかえる。
 function screen_full(): { w: number, h: number } {
   const long = Math.max(screen.width, screen.height) || Math.max(innerWidth, innerHeight, 1)
   const short = Math.min(screen.width, screen.height) || Math.max(1, Math.min(innerWidth, innerHeight))
   return innerWidth >= innerHeight ? { w: long, h: short } : { w: short, h: long }
 }
 
-// 画面の形を「16:9」のような比で表す (きれいな比にならないときは、縦を 9 とした比)。
 function aspect_name(w: number, h: number): string {
   const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a
   const g = gcd(w, h)
@@ -122,8 +142,6 @@ function aspect_name(w: number, h: number): string {
   return Math.round(w / h * 90) / 10 + ':9'
 }
 
-// 通常モードで開くときのキャンバス。元の比率なら、いまの画質の 4:3。画面全体なら、フルスクリーンの画面と同じ比率で、
-// 4:3 の絵の高さ (縦長の画面なら幅) をいまの画質にそろえたキャンバス (絵は、違和感のないようにいっぱいまでのばす)。
 function flip_normal_canvas(shape: string, res: string): { w: number, h: number, ratio: string, res: string } {
   const base = reso_size('4:3', res)
   if (shape !== 'free') return { ...base, ratio: '4:3', res }
@@ -136,14 +154,9 @@ function flip_normal_canvas(shape: string, res: string): { w: number, h: number,
   return { w: even(w), h: even(h), ratio: 'free', res: 'free' }
 }
 
-// うごメモ作品を開くときに選んだもの。この画面を開いているあいだは、前に選んだものを使う。
-// native: うごメモ (3D) モードで開くか。lines: 線をなめらかにするか。fill: 色 (模様) をなめらかな塗りにするか。ai: AI で整えるもの (1 が線、2 が塗り)。
 const flip_choice = { native: 0, lines: 1, fill: 1, ai: 0 }
 
-// うごメモの作品は、通常モードで開くか、実機と同じうごメモ (3D) モードで開くかを選んでから読み込む。
-// 通常モードでは、線と色をそれぞれなめらかにするか (AI で整えるかも) をチェックで選ぶ。チェックのないものは元の点のまま大きくする。
-function flip_open_selected(f: File): void {
-  const ppm = /\.ppm$/i.test(f.name)
+function flip_open_selected(f: File, ppm: number): void {
   const res = flip_normal_res()
   const quality = resos.find(item => item.id === res)?.label || res
   const native_name = ppm ? 'うごメモモードで開く' : 'うごメモ3Dモードで開く'
@@ -158,7 +171,6 @@ function flip_open_selected(f: File): void {
     '</div>' +
     '<div class="flip_opts" id="m_flip_opts">' +
     '<div class="opt_row"><label class="plab" for="m_flip_shape">紙のかたち</label><select id="m_flip_shape"><option value="4:3">元の比率（4:3）</option><option value="free">画面全体（フルスクリーンの比率）</option></select></div>' +
-    // AI (β) は、WebGPU か WebGL2 があれば GPU で、どちらもなければ CPU で (時間をかけて) 動かす。なめらかにするものの右はしに置く。
     '<div class="flip_check"><label class="flip_main"><input type="checkbox" id="m_flip_lines"><span><b>線をなめらかにする</b><small>ギザギザの線を、ペンで引いたなめらかな線にします</small></span></label>' +
     '<label class="flip_ai"><input type="checkbox" id="m_flip_ai"><span>AIで整える（β）</span></label></div>' +
     '<div class="flip_check"><label class="flip_main"><input type="checkbox" id="m_flip_fill"><span><b>色をなめらかにする</b><small>あみ点などの模様を、平らな色の塗りにします</small></span></label>' +
@@ -185,7 +197,6 @@ function flip_open_selected(f: File): void {
     query(box, '#m_flip_mode_normal').setAttribute('aria-checked', String(!flip_choice.native))
     query(box, '#m_flip_mode_native').setAttribute('aria-checked', String(!!flip_choice.native))
     query(box, '#m_flip_opts').hidden = !!flip_choice.native
-    // AI は、なめらかにするものだけで使える。
     ai_lines.disabled = !lines.checked
     ai_fill.disabled = !fill.checked
     const size = flip_normal_canvas(shape.value, res)
@@ -221,7 +232,6 @@ function flip_open_selected(f: File): void {
   })
 }
 
-// normal が null なら、うごメモ (3D) モードのまま開く。
 function flip_open_run(f: File, normal: Omit<flip_normal_t, 'progress'> | null): void {
   modal_close()
   const prog = modal_progress('うごメモ作品を読み込み中')

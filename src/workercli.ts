@@ -225,14 +225,11 @@ export function rebuild_canvas_async(input: canvas_rebuild_input_t, progress: (v
 
 let aid_gpu: Promise<number> | null = null
 
-// WebGPU を使えるか。
 async function aid_gpu_check(): Promise<number> {
   if (!navigator.gpu) return 0
   return navigator.gpu.requestAdapter().then(adapter => adapter ? 1 : 0, () => 0)
 }
 
-// GPU で動かすときは待ち時間のほとんどが GPU の中なので、画面の側で動かす (Worker の中で WebGPU を使えないブラウザでも GPU で動くように)。
-// GPU がなければ、画面を止めないよう Worker で動かす。
 export async function aid_run_async(input: aid_input_t, progress: (value: number) => void): Promise<aid_output_t> {
   if (!aid_gpu) aid_gpu = aid_gpu_check()
   if (await aid_gpu) return aid_run(input, progress)

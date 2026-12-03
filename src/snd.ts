@@ -160,6 +160,8 @@ export function snd_preset_bytes(name: string): ArrayBuffer {
   return wav_encode([preset_pcm(name, rate)], rate)
 }
 
+const snd_decode_wait_ms = 15000
+
 export function snd_decode(bytes: ArrayBuffer, cb: (buf: AudioBuffer | null) => void): void {
   const cached = decoded_audio.get(bytes)
   if (cached) { cb(cached); return }
@@ -173,12 +175,18 @@ export function snd_decode(bytes: ArrayBuffer, cb: (buf: AudioBuffer | null) => 
     return
   }
   let completed = 0
+  let guard: ReturnType<typeof setTimeout> | 0 = 0
   const finish = (buffer: AudioBuffer | null): void => {
     if (completed) return
     completed = 1
+    if (guard) clearTimeout(guard)
     if (buffer) decoded_audio.set(bytes, buffer)
     cb(buffer)
   }
+  guard = setTimeout(() => {
+    report_warning('音声データのデコードが終わりませんでした', null)
+    finish(null)
+  }, snd_decode_wait_ms)
   try {
     cx.decodeAudioData(
       bytes.slice(0),

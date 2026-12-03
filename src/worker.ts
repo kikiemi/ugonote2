@@ -48,11 +48,8 @@ type video_msg_t = { kind: 'video', id: number, file: File, options: video_impor
 type resize_msg_t = { kind: 'resize', id: number, input: canvas_rebuild_input_t }
 type encode_video_msg_t = { kind: 'encode-video', id: number, input: video_encode_input_t }
 type export_frames_msg_t = { kind: 'export-frames', id: number, input: frame_export_input_t }
-// うごメモの1レイヤーを、通常モードのキャンバスへなめらかに描きなおす (いくつもの Worker で同時に進める)。
 type smooth_msg_t = { kind: 'smooth', id: number, job: smooth_job_t }
-// AI の線の重み。最初に1回だけ受けとって、WebGPU の準備をしておく。
 type smooth_ai_msg_t = { kind: 'smooth-ai', id: number, weights: ArrayBuffer }
-// AI制作支援の仕事。
 type aid_msg_t = { kind: 'aid', id: number, input: aid_input_t }
 type in_msg_t = smooth_msg_t | smooth_ai_msg_t | aid_msg_t | export_frames_msg_t | encode_video_msg_t | resize_msg_t | video_msg_t | kwz_msg_t | ppm_msg_t | ugn2_msg_t | flip_image_msg_t | thumbnail_msg_t
 

@@ -20,7 +20,6 @@ export function pen_quick_html(mode: number, tool: number): string {
   return html
 }
 
-// ふとさの丸い見本ボタン。
 export function size_buttons(list: number[]): string {
   let html = ''
   for (const v of list) {
@@ -54,7 +53,6 @@ function canvas_words(cv: HTMLCanvasElement): { x: CanvasRenderingContext2D, img
   return { x, img, px: new Uint32Array(img.data.buffer) }
 }
 
-// ペン先の見本は実機と同じ処理で描く。点を打つだけのペンはしばらく押しとどめた形にする。
 function native_preview(cv: HTMLCanvasElement, id: number, ink: string): void {
   if (cv.dataset.ink === ink) return
   const tip = native_pen_tips[id]
@@ -78,7 +76,6 @@ function native_preview(cv: HTMLCanvasElement, id: number, ink: string): void {
   cv.dataset.ink = ink
 }
 
-// DSi のペン先の見本。実機と同じく1フレームに4回読んだとして、短い線を描く。描画用の乱数は元に戻す。
 function ds_preview(cv: HTMLCanvasElement, id: number, ink: string): void {
   const key = 'dsi:' + ink
   if (cv.dataset.ink === key) return
@@ -99,7 +96,6 @@ function ds_preview(cv: HTMLCanvasElement, id: number, ink: string): void {
   cv.dataset.ink = key
 }
 
-// DSi のケシゴムの形 (点・四角3・丸7・丸15・四角7・四角15・たて線・よこ線)。
 function ds_eraser_shape(id: number): { n: number, b: Uint8Array } {
   const k = id & 7
   if (k === 2) return { n: 7, b: ds_round7 }
@@ -131,7 +127,6 @@ export function pen_palette_render(p: deep_ro_t<pen_t>, mode: number): void {
   for (const b of quick.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(Number(b.dataset.quickSize) === p.size))
   q('quick_size_value').textContent = p.size + ' px'
   const native = mode !== mode_normal
-  // うごメモ系の模様ブラシは、実機の丸いペン先の太さから選ぶ。
   const row = q('size_row')
   const list = native ? pen_quick_sizes(mode, t_pen) : sizes
   if (row.dataset.sizes !== list.join(',')) {

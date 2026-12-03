@@ -1,4 +1,3 @@
-// AI の重みを読みこむ (画面の側で使う)。1つのファイルにまとめた版では、ページに入れてある。
 
 import { app_asset } from '../runtime'
 
@@ -10,7 +9,6 @@ async function weights_load(): Promise<ArrayBuffer | null> {
   return fetch(app_asset('assets/ai/motion-v426.bin')).then(r => r.ok ? r.arrayBuffer() : null, () => null)
 }
 
-// 動きを読む AI の重み (読めなければ null)。
 export function motion_weights(): Promise<ArrayBuffer | null> {
   if (!weights) weights = weights_load()
   return weights

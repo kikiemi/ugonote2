@@ -1,19 +1,13 @@
-// うごくメモ帳 (DSi, Ver.2) の描画処理を移植したもの。
-// ペン・ペイント・消しゴムの各ブラシ、線の補間、乱数、タッチのぶれ補正は実機の ARM9 プログラムと同じ値と手順にしている。
-// 実機はタッチを1フレームに4回 (240Hz) 読み、1回ごとにブラシの処理を呼ぶ。
 import { nd_erase, nd_plot, type nd_surface_t } from './nativedraw'
 
 export const ds_samples = 4
 
-// 実機のブラシ番号。ペン・ペイント・消しゴムの箱は、この番号を並べたもの。
 export const ds_pen_brushes = [1, 5, 3, 8, 4, 0, 6, 7]
 export const ds_pen_pro_brushes = [0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1e, 0x1d]
 export const ds_paint_brushes = [0x13, 0x12, 0x0b, 0x0c, 0x09, 0x0a, 0x14, 0x16]
 export const ds_eraser_brushes = [0x11, 0x02, 0x0f, 0x10, 0x1f, 0x20, 0x22, 0x21]
-// ベタのペイントは実機にない ugonote2 の追加機能。ペン先の範囲を全部塗る。
 export const ds_brush_solid_paint = 0x100
 
-// ugonote2 のもよう番号 → 実機のペイントの箱 (0〜7)。ベタは -1。
 const box_of_pat = [-1, 0, 1, 7, 3, 2, 4, 5, 6]
 
 export function ds_box_of_pat(pat: number): number {
@@ -23,12 +17,9 @@ export function ds_box_of_pat(pat: number): number {
 export type ds_state_t = {
   s: nd_surface_t
   brush: number
-  // ペイントの大きさ (0: 3x3, 1: 15x15, 2: 7x7)。上級のペイントは 15x15。
   size: number
-  // 上級の消しゴムは、いま選んでいるペイントのもようの点だけを消す。
   pat_erase: number
   pat: number
-  // このフレームで新しく描き始めたか。実機は描き始めのフレームのあいだ立てたままにする。
   start: number
   px: number
   py: number
@@ -56,7 +47,6 @@ export function ds_state(s: nd_surface_t, brush: number): ds_state_t {
   }
 }
 
-// 実機の乱数 (16bit LFSR)。起動時の値は 0x1f01 で、描くたびに進む。
 let lfsr = 0x1f01
 
 export function ds_seed(v: number): void {
@@ -94,7 +84,6 @@ export const ds_round15 = round15
 
 type it_t = { x: number, y: number, x1: number, y1: number, err: number, adx: number, ady: number, dx: number, dy: number }
 
-// 実機の直線の歩き方。始点は返さず、次の点へ1歩ずつ進む。
 function it_make(x0: number, y0: number, x1: number, y1: number): it_t {
   return { x: x0, y: y0, x1, y1, err: 0, adx: Math.abs(x1 - x0), ady: Math.abs(y1 - y0), dx: x1 - x0, dy: y1 - y0 }
 }
@@ -121,7 +110,6 @@ function it_next(it: it_t): number {
 
 const plot = (st: ds_state_t, x: number, y: number): void => nd_plot(st.s, x, y)
 
-// 消しゴムのもよう判定 (ペイントの箱の順)。7 は 4x4 の網目。
 function erase_bit(pat: number, x: number, y: number): number {
   switch (pat) {
     case 0: return x % 3 === 1 && y % 3 === 1 ? 1 : 0
@@ -145,7 +133,6 @@ function erase(st: ds_state_t, x: number, y: number, pattern: number): void {
   nd_erase(st.s, x, y)
 }
 
-// ペイントの点。0〜6 は点だけを打ち、7 (網目) は抜きの点を消す。
 function paint_px(st: ds_state_t, p: number, x: number, y: number): void {
   switch (p) {
     case 0: if ((x + y) & 1) plot(st, x, y); return
@@ -164,7 +151,6 @@ function paint_px(st: ds_state_t, p: number, x: number, y: number): void {
 
 const clamp = (v: number, lo: number, hi: number): number => v < lo ? lo : v > hi ? hi : v
 
-// 動いた向きの成分だけを残す (v に直交する成分を引く)。
 function proj(p: number[], vx: number, vy: number): void {
   const n = vx * vx + vy * vy
   if (!n) return
@@ -199,7 +185,6 @@ function sq3(st: ds_state_t, x: number, y: number, erasing: number): void {
   st.py = y
 }
 
-// 2px のペン。進んだ向きに応じて、となりの点を1つずつ足す。
 function pen2(st: ds_state_t, x: number, y: number): void {
   const dx = x - st.px
   const dy = y - st.py
@@ -262,7 +247,6 @@ function pen2(st: ds_state_t, x: number, y: number): void {
   st.py = y
 }
 
-// 2マス単位で進む 2x2 のペン。1つ前・2つ前の点との中点にも打って、すき間を埋める。
 function pen2e(st: ds_state_t, x: number, y: number): void {
   st.px &= ~1
   st.py &= ~1
@@ -317,7 +301,6 @@ function pen2e(st: ds_state_t, x: number, y: number): void {
   st.py = ty
 }
 
-// 2本線のペン。進む向きの左右 (または上下) に点を打ち、まん中を消す。
 function dbl(st: ds_state_t, x: number, y: number, r: number): void {
   const dx = x - st.px
   const dy = y - st.py
@@ -390,7 +373,6 @@ function dbl(st: ds_state_t, x: number, y: number, r: number): void {
   }
 }
 
-// ふるえる線。始点と終点を乱数でずらした1本の線を引く。
 function jitter(st: ds_state_t, x: number, y: number, wide: number): void {
   const m = wide ? 10 : 5
   const o = wide ? 5 : 2
@@ -407,7 +389,6 @@ function jitter(st: ds_state_t, x: number, y: number, wide: number): void {
   st.py = y
 }
 
-// かすれた太い線。進む向きにそろえた短い線を、ゆっくり動くほど多く引く。
 function scatter(st: ds_state_t, x: number, y: number, wide: number): void {
   const dx = x - st.px
   const dy = y - st.py
@@ -440,7 +421,6 @@ function scatter(st: ds_state_t, x: number, y: number, wide: number): void {
   st.py = y
 }
 
-// 速さで太さが変わるペン。ゆっくりなら 3x3、ふつうは 2px、速いと 1px。
 function speed(st: ds_state_t, x: number, y: number): void {
   const dx = x - st.px
   const dy = y - st.py
@@ -450,7 +430,6 @@ function speed(st: ds_state_t, x: number, y: number): void {
   else line1(st, x, y, 1)
 }
 
-// スプレー。マスクの各点を、動いた距離に応じた確率で打つ (位置は実機どおり左上へずれている)。
 function spray(st: ds_state_t, x: number, y: number, m: Uint8Array, n: number, off: number): void {
   const it = it_make(st.px, st.py, x, y)
   if (it.adx < 1 && it.ady < 1) return
@@ -500,7 +479,6 @@ function square(st: ds_state_t, x: number, y: number, r: number): void {
   st.py = y
 }
 
-// ふちどりペン。丸く塗ってから、1つ前の点のまわりをひし形に消す。
 function outline(st: ds_state_t, x: number, y: number): void {
   const it = it_make(st.px, st.py, x, y)
   if (st.start) {
@@ -519,7 +497,6 @@ function outline(st: ds_state_t, x: number, y: number): void {
   st.py = y
 }
 
-// 四角・線の消しゴムは始点も消す。
 function square_erase(st: ds_state_t, x: number, y: number, r: number): void {
   const it = it_make(st.px, st.py, x, y)
   do {
@@ -554,7 +531,6 @@ function paint(st: ds_state_t, p: number, x: number, y: number): void {
   st.py = y
 }
 
-// 網目のペイント (箱の8番目)。11x11 の範囲を網目で塗り、抜きの点を消す。
 function tone(st: ds_state_t, x: number, y: number): void {
   const it = it_make(st.px, st.py, x, y)
   while (it_next(it)) {
@@ -598,22 +574,18 @@ function stamp(st: ds_state_t, x: number, y: number): void {
   else if (b >= 0x12 && b <= 0x14) paint(st, b - 0x12 + 4, x, y)
 }
 
-// ぶれ補正を通さずに、いまの点から (x, y) までブラシで描く (図形用)。
 export function ds_line_to(st: ds_state_t, x: number, y: number): void {
   stamp(st, x, y)
 }
 
-// ペンを置いたとき。実機は置いた点を前の点にするだけで、そこからの線は次の読み取りで引く。
 export function ds_down(st: ds_state_t, x: number, y: number): void {
   st.px = x
   st.py = y
 }
 
-// タッチを1回読んだときの処理。急に飛んだ点は、それまでの動きの向きにそろえて使う (実機のぶれ補正)。
 export function ds_sample(st: ds_state_t, x: number, y: number): void {
   let dx = x - st.px
   let dy = y - st.py
-  // 保留が解けたサンプルでは、飛びの判定をしない。
   let jump = 1
   if (st.hold) {
     const hx = x - st.hx

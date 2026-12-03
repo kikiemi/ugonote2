@@ -153,7 +153,6 @@ body[data-theme="dark"] #stage {
   pointer-events: none;
 }
 
-/* 倍率は、拡大・縮小したときだけ紙のまん中に出す (下のボタンに重なっていた)。 */
 #zoom_label {
   position: absolute;
   top: 50%;
@@ -176,7 +175,6 @@ body[data-theme="dark"] #stage {
   opacity: 1;
 }
 
-/* もどす・すすむは矢印の形。ほかのボタンと同じ白いふちと線を、形に沿って付ける (影を重ねて線にする)。 */
 #hd {
   position: absolute;
   z-index: 10;
@@ -224,7 +222,6 @@ body[data-theme="dark"] #stage {
   color: var(--acc);
 }
 
-/* えらんでいる道具と、画面を開いているボタン (色・道具箱など) は、道具箱と同じく薄いオレンジで塗ってオレンジのふちを付ける。 */
 .dkb.on,
 .dkb[aria-expanded="true"] {
   background: var(--acc_soft);
@@ -250,7 +247,6 @@ body[data-theme="dark"] #stage {
   border-radius: 6px;
 }
 
-/* レイヤーの列とその中のスクロールする箱は、ボタンの外の線 (1px) と下の影 (2px) が箱のふちで切れないよう、そのぶん内側をあける。 */
 #layer_stack {
   position: absolute;
   z-index: 11;
@@ -384,7 +380,6 @@ body[data-theme="dark"] #stage {
   gap: 0;
 }
 
-/* スマホでは、レイヤーのボタンが幅ぴったりの箱にならぶので、外の線を内側に引いて、箱のふちで切れないようにする。 */
 body[data-wide-tools="0"] .live_layer {
   outline-offset: -1px;
 }
@@ -442,7 +437,9 @@ body[data-tl="1"] #frame_panel {
   --fgap: 12px;
   overflow: auto hidden;
   overscroll-behavior-x: contain;
-  touch-action: pan-x;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
   scrollbar-width: none;
   background-color: rgb(33, 34, 42);
   background-image: repeating-linear-gradient(90deg, rgb(255, 255, 255) 0px, rgb(255, 255, 255) 7px, transparent 7px, transparent 17px), repeating-linear-gradient(90deg, rgb(255, 255, 255) 0px, rgb(255, 255, 255) 7px, transparent 7px, transparent 17px);
@@ -470,7 +467,8 @@ body[data-tl="0"] #fs {
   overflow: hidden;
   background: rgb(255, 255, 255);
   cursor: pointer;
-  touch-action: pan-x;
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 
 .fcell canvas {
@@ -481,7 +479,6 @@ body[data-tl="0"] #fs {
   pointer-events: none;
 }
 
-/* コマ一覧の印。左上にコマ番号、右上にループのはじまり (A)・おわり (B)、左下に鳴らす効果音、右下に表示時間。 */
 .fno,
 .fhold,
 .fse,
@@ -583,7 +580,6 @@ body[data-tl="0"] #fs {
   height: 12px;
 }
 
-/* A-B区間のコマは、下にオレンジの帯を引く。 */
 .fcell.inab::after {
   content: "";
   position: absolute;
@@ -706,7 +702,6 @@ body[data-pop="pop_layer"] #layer_stack {
   z-index: 28;
 }
 
-/* 入りきらないレイヤーをまとめた「+n」。 */
 #layer_more {
   font-size: 15px;
 }
@@ -982,7 +977,6 @@ body[data-recordsync="1"] #frame_no {
   touch-action: pan-x;
 }
 
-/* コマの操作は一列にならべ、「コマ操作」のメニューをいつも右はしに置く。 */
 #frame_commands,
 #view_commands {
   display: contents;
@@ -1016,13 +1010,11 @@ body[data-drawing-layout="full"]:not([data-pop=""]) #mobile_tools {
   margin-left: auto;
 }
 
-/* マイマークの「選択範囲から登録」のあと、範囲をえらんだら押すボタン。 */
 #sel_bar .sb.wait {
   background: var(--acc);
   color: #fff;
 }
 
-/* 操作のまとまりごとに区切る (編集 / 塗る / 登録)。 */
 .sb_group {
   display: flex;
   gap: 2px;
@@ -1040,7 +1032,6 @@ body[data-drawing-layout="full"]:not([data-pop=""]) #mobile_tools {
   color: rgb(255, 255, 255);
 }
 
-/* はりつけはレイヤーのボタンとならべ、コピーした絵の見本を出す。 */
 #paste_btn {
   flex-direction: column;
   gap: 2px;
@@ -1057,7 +1048,6 @@ body[data-drawing-layout="full"]:not([data-pop=""]) #mobile_tools {
   image-rendering: pixelated;
 }
 
-/* 一列に収まらないときは5つずつ2段にならべ、「解除」はいつも右下に置く (selection_toolbar.ts が data-rows を決める)。 */
 #sel_bar[data-rows="1"] {
   flex-wrap: nowrap;
 }
@@ -1082,7 +1072,6 @@ body[data-drawing-layout="full"]:not([data-pop=""]) #mobile_tools {
   margin-left: 0;
 }
 
-/* 変形中のバーも同じ5列。下の段に角度と大きさ、確定・取消。 */
 #flo_bar.on[data-rows="2"] {
   display: grid;
   grid-template-columns: repeat(5, 56px);
@@ -1120,7 +1109,6 @@ body[data-drawing-layout="full"]:not([data-pop=""]) #mobile_tools {
     font-size: 10px;
   }
 
-  /* 色の見本もアイコンと同じ大きさにして、ボタンの段の高さをそろえる。 */
   .dkb .ic,
   .dkb .chip {
     width: 20px;
@@ -1236,7 +1224,6 @@ body[data-drawing-layout="full"]:not([data-pop=""]) #mobile_tools {
     font-size: 21px;
   }
 
-  /* 幅のせまいスマホでは、レイヤーのボタンを少し細くして、横にスクロールしなくても全部ならぶようにする。 */
   #live_layer_tabs .live_layer {
     flex: 0 1 44px;
     min-width: 36px;
@@ -1260,7 +1247,6 @@ body[data-drawing-layout="full"]:not([data-pop=""]) #mobile_tools {
     font-size: 11px;
   }
 
-  /* コマ番号は上のまんなか。さいしょ・さいごはその左右にならべる。 */
   #frame_no {
     position: fixed;
     right: 50%;
@@ -1318,7 +1304,6 @@ body[data-drawing-layout="full"]:not([data-pop=""]) #mobile_tools {
     left: calc(50% + 56px);
   }
 
-  /* コマ一覧の下の操作は、横にスクロールしないよう5つにしぼって、アイコンの下に名前を置く。ループと区間はコマ操作のメニューから。 */
   #frame_operations {
     gap: 6px;
   }
@@ -1508,7 +1493,6 @@ body[data-wide-tools="1"] #quick_sizes button[aria-pressed="true"] {
   color: var(--acc_d);
 }
 
-/* 横向きでは、ループと区間はコマ操作のメニューから。 */
 body[data-workspace="landscape"] #loop_btn,
 body[data-workspace="landscape"] #ab_btn {
   display: none;
@@ -1596,7 +1580,6 @@ body[data-desktop="1"] #tl {
   right: 0;
 }
 
-/* 広い画面では、コマ番号を下のバーのまんなかに置き、コマ一覧や紙にかぶらないようにする。 */
 body[data-wide-tools="1"] #frame_no {
   left: 50%;
   right: auto;
@@ -1674,7 +1657,6 @@ body[data-desktop="1"][data-recordsync="1"] #paper_fit {
     height: 20px;
   }
 
-  /* コマ一覧と下のバーも少し低くして、紙・右メニュー・道具の設定に高さをゆずる (上下でかさならないように)。 */
   body[data-desktop="1"] #frame_panel {
     min-height: 46px;
     padding: 3px 12px;
@@ -1753,7 +1735,6 @@ body[data-wide-tools="1"][data-layout="simple"] #mobile_tools .desktop_tool {
   display: none;
 }
 
-/* スタジオは色・ふとさの欄も並ぶので、ボタンを少し低くして全部が収まるようにする。 */
 body[data-wide-tools="1"][data-layout="studio"] #mobile_tools .dkb {
   min-height: 44px;
   gap: 1px;
@@ -1764,7 +1745,6 @@ body[data-wide-tools="1"][data-layout="studio"] #mobile_tools .dkb i {
   line-height: 1.1;
 }
 
-/* スタジオの右メニューは道具のすぐ下に色・ふとさの欄をつづけ、コマ一覧の上で止める。入りきらないときは道具の列だけをスクロールする。 */
 body[data-wide-tools="1"][data-layout="studio"] #mobile_tools {
   display: flex;
   flex-direction: column;
@@ -1778,7 +1758,6 @@ body[data-wide-tools="1"][data-layout="studio"] #dock {
   min-height: 0;
 }
 
-/* 選んだ道具のオレンジのふち (2px) や外の線・影が、スクロールする箱のふちで切れないよう、内側をあけて外側へ同じだけ広げる。 */
 body[data-wide-tools="1"][data-layout="studio"] #dock_row {
   flex: 0 1 auto;
   grid-auto-rows: max-content;
@@ -1795,7 +1774,6 @@ body[data-wide-tools="1"][data-layout="studio"] #studio_quick {
   flex: 0 0 auto;
 }
 
-/* スタジオは見出しを省いて道具を3列、色とふとさを1行ずつにして、コマ一覧を開いてもスクロールなしで全部入るようにする。 */
 body[data-wide-tools="1"][data-layout="studio"] #dock_row {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
@@ -1828,8 +1806,6 @@ body[data-wide-tools="1"][data-layout="studio"] #quick_sizes button {
   font-size: 10px;
 }
 
-/* スタジオは、描くところを上のボタン・左のレイヤー・右メニュー・コマ一覧のあいだの枠に区切る。
-   拡大しても、コマ一覧を開いても、紙はこの枠の中だけに出て、どのボタンの下にも入らない。 */
 body[data-layout="studio"]:not([data-free="1"]):not([data-recordsync="1"]) #stage_wrap {
   inset: 64px calc(var(--wide_dock_width) + 18px) calc(var(--tl_space) + 8px) 72px;
   border-radius: 18px;
@@ -1849,9 +1825,6 @@ body[data-layout="studio"]:not([data-free="1"]):not([data-recordsync="1"]) #pape
   inset: 0;
 }
 
-/* 右メニューがコマ一覧の上に入りきらないときは、ボタンを低くする (1)。それでも入らなければ見出しを省き、ふとさのボタンも低くする (2)。
-   低い画面のスタジオなどで、まだ入らなければ、道具とふとさのボタンをもう一段低くする (3)。
-   スクロールで下のボタンが切れて見えなくならないように (workspace_layout.ts の dock_fit)。 */
 body[data-wide-tools="1"][data-dock-fit="1"] #mobile_tools .dkb,
 body[data-wide-tools="1"][data-dock-fit="2"] #mobile_tools .dkb {
   min-height: 42px;
@@ -1910,8 +1883,6 @@ body[data-phone="0"] #mobile_tools .move_tool {
   display: flex;
 }
 
-/* 横向きのスマホは、紙をなるべく大きく出すため、ボタンを左右の列と紙の下の1行に集める。
-   左の列: メニュー・コマ一覧・追加、いまのレイヤー (・はりつけ)。右の列: 道具と、その下にもどす・すすむ。紙の下: コマ番号と再生。 */
 body[data-workspace="landscape"] #hd {
   left: auto;
   right: calc(8px + env(safe-area-inset-right));
@@ -1925,13 +1896,10 @@ body[data-workspace="landscape"] #hd .hbtn {
   height: 44px;
 }
 
-/* コマ一覧を開いているときは、道具を出さないので、もどす・すすむは右上に置く。 */
 body[data-workspace="landscape"][data-tl="1"] #hd {
   top: max(8px, env(safe-area-inset-top));
 }
 
-/* レイヤーは、いまのレイヤー1つにたたんで左の列に置く。押すと、ほかのレイヤーと「レイヤー」を1つの小さな箱にならべ、
-   左の列のボタンの上に重ねて出す (紙にはかぶせない)。--layer_end はたたんだマスの下の端で、箱はそこから上へのびる。 */
 body[data-workspace="landscape"] #layer_stack {
   --layer_top: calc(152px + env(safe-area-inset-top));
   --layer_end: calc(196px + env(safe-area-inset-top));
@@ -1965,7 +1933,6 @@ body[data-workspace="landscape"] #layer_stack .live_layer {
   min-height: 44px;
 }
 
-/* コマ一覧を開いているときは、メニューの列の右の上の行に置き、ならべるときもその行の中で横にならべる。 */
 body[data-workspace="landscape"][data-tl="1"] #layer_stack {
   left: calc(76px + env(safe-area-inset-left));
   top: max(8px, env(safe-area-inset-top));
@@ -1983,7 +1950,6 @@ body[data-workspace="landscape"] #layer_stack[data-open="1"] #paste_btn {
   display: none;
 }
 
-/* たたんでいるときは、右メニューの開くボタンと同じく、右上に印を付ける。 */
 body[data-workspace="landscape"]:not([data-pop="pop_layer"]) #layer_stack:not([data-open="1"]) #live_layer_tabs .live_layer[aria-pressed="true"]::after {
   content: "\25BE";
   position: absolute;
@@ -2056,7 +2022,6 @@ body[data-workspace="landscape"] .layer_caption {
   display: none;
 }
 
-/* 再生のバーの中身は、どれも画面に直に置く。コマ一覧を開いているときだけ、コマ番号と再生の行のぶんの高さを残す。 */
 body[data-workspace="landscape"] #tl_bar {
   height: 0px;
   min-height: 0px;
@@ -2088,8 +2053,6 @@ body[data-workspace="landscape"] .tl_tail #add_btn {
   font-size: 10px;
 }
 
-/* 紙の下のまんなかに、コマ番号と、さいしょ・前・再生・次・さいごを1行にならべる (コマ一覧を開いても同じ場所)。
-   行の幅は、コマ番号 72 + 丸いボタン 44×5 + すきま 5×5 = 317px。 */
 body[data-workspace="landscape"] .tl_transport {
   position: fixed;
   top: auto;
@@ -2110,7 +2073,6 @@ body[data-workspace="landscape"] .tl_transport .tb {
   touch-action: none;
 }
 
-/* コマ一覧を開いているときは、画面の下の帯のまんなかにそろえる。 */
 body[data-workspace="landscape"][data-tl="1"] .tl_transport {
   right: calc(76px + env(safe-area-inset-right));
 }
@@ -2166,13 +2128,11 @@ body[data-workspace="landscape"] .dkb i {
   line-height: 12px;
 }
 
-/* 5文字の名前 (模様ブラシ・ぬりつぶし) は、横向きのせまいボタンのふちにかからないよう字間を詰める。 */
 body[data-workspace="landscape"] .dkb i.long {
   font-size: 9px;
   letter-spacing: -0.08em;
 }
 
-/* コマ番号は、まんなかにそろえた再生の行の左はしのマスに重ねる。 */
 body[data-workspace="landscape"] #frame_no {
   position: fixed;
   top: auto;
@@ -2227,7 +2187,6 @@ body[data-workspace="landscape"][data-drawing-layout="full"][data-pop=""] #mobil
   touch-action: pan-y;
 }
 
-/* 紙は、左右の列のあいだの、コマ番号と再生の行より上を使う。コマ一覧を開いているときは、上の行とコマ一覧のあいだ。 */
 body[data-workspace="landscape"] #paper_fit {
   inset: max(8px,env(safe-area-inset-top)) calc(116px + env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) calc(76px + env(safe-area-inset-left));
 }
@@ -2236,7 +2195,6 @@ body[data-workspace="landscape"][data-tl="1"] #paper_fit {
   inset: calc(52px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 0 calc(76px + env(safe-area-inset-left));
 }
 
-/* 幅が足りない画面では、さいしょ・さいごを省く (コマ番号を押すと番号で移動できる)。行の幅は 72 + 44×3 + 5×3 = 219px。 */
 @media (max-width: 508px) {
   body[data-workspace="landscape"] #home_btn,
   body[data-workspace="landscape"] #last_btn {
@@ -2257,7 +2215,6 @@ body[data-workspace="landscape"][data-tl="1"] #paper_fit {
   }
 }
 
-/* コマ一覧を開いていて高さが足りないときは、メニューの列のボタンを少し低くして、コマ一覧にかからないようにする。 */
 @media (max-height: 312px) {
   body[data-workspace="landscape"][data-tl="1"] .tl_tail {
     --shortcut_height: 40px;
@@ -2271,7 +2228,6 @@ body[data-workspace="landscape"] #frame_panel {
   gap: 6px;
 }
 
-/* 横向きのスマホでは帯が低いので、ボタンの外の線と影のぶんだけ外へ広げて、スクロールする箱のふちで切れないようにする。 */
 body[data-workspace="landscape"] #frame_operations {
   gap: 6px;
   margin: -2px 0 -3px;
@@ -2313,7 +2269,6 @@ body[data-toolbox="1"][data-drawing-layout="full"] #mobile_tools {
   display: none;
 }
 
-/* スマホでは、ペン・模様ブラシ・けしごむ・ぬる・全体・前の絵・色・道具箱の順にならべる (色と道具箱をうしろへ)。 */
 body[data-wide-tools="0"] #dock_color,
 body[data-wide-tools="0"] #dock_more {
   order: 1;

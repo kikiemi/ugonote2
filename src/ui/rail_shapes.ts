@@ -4,10 +4,6 @@ import { tr } from '../lang'
 import { st } from '../state/store'
 import { tool_def } from './tool_defs'
 
-// 道具箱の図形は、道具の一覧の1行に入るだけ (列の数より1つ少なく) ならべ、のこりは「その他」から選ぶ。
-// 道具箱が出ていないときは、ならべ方はそのまま (出たときに大きさが変わって、もう一度よばれる)。
-// 1行に出ていない図形を持っているときは、「その他」をその図形の絵と名前にする。
-// ならべなおすのは列の数が変わったときだけ (ならべなおしで道具箱の大きさが変わり、また呼ばれてくり返さないように)。
 let rail_columns = 0
 
 export function rail_shapes_render(): void {

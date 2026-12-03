@@ -387,7 +387,6 @@ export function modal_export(preferred_flip: '' | 'ppm' | 'kwz' = ''): void {
   const mp4 = vid_mp4_mode()
   const ab = g.doc.loop_a >= 0 && g.doc.loop_b >= 0
   const list = (...items: string[]) => `<div class="menu_actions">${items.join('')}</div>`
-  // 画像・動画の大きさと、A-B区間だけにするか。動画と画像のページで同じ値を使う。
   const options = (page: string) => `<section class="opt">
       <div class="opt_row"><label class="plab" for="ex_scale_${page}">大きさ</label><select class="ex_scale" id="ex_scale_${page}"><option value="0.25">1/4</option><option value="0.5">1/2</option><option value="1">もとの大きさ</option><option value="2">2倍</option><option value="3">3倍</option></select></div>
       ${ab ? switch_row('ex_ab_' + page, 'ab', 'A-B区間だけ') : ''}

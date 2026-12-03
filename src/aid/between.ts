@@ -1,17 +1,12 @@
-// 2枚の絵のあいだの絵 (中割り) を作る。絵は動きに合わせてずらしてからまぜる。
-// 片方にしかない線は、近いほうの絵だけから取る (うすい線が2本ならぶ二重の絵にならないように)。
 
 import { flow_through, type flow_t } from './motion'
 
-// 動きの緩急。
 export const ease_even = 0
 export const ease_slow_end = 1
 export const ease_slow_start = 2
 export const ease_slow_both = 3
 
-// 2枚の色か濃さがこれ以上ちがう所は、近いほうの絵へ切りかえはじめる (線がうすくならないよう、すぐ切りかえる)。
 const split_from = 0.04
-// 切りかえおわるまでのちがいの幅。
 const split_width = 0.08
 
 const move = new Float32Array(2)
@@ -19,7 +14,6 @@ const near_a = new Float32Array(4)
 const near_b = new Float32Array(4)
 const mixed = new Float32Array(4)
 
-// 時間 t (0〜1) のときの、動きの進み具合 (0〜1)。
 export function ease_at(kind: number, t: number): number {
   if (kind === ease_slow_end) return 1 - (1 - t) * (1 - t)
   if (kind === ease_slow_start) return t * t
@@ -27,7 +21,6 @@ export function ease_at(kind: number, t: number): number {
   return t
 }
 
-// 点 (x, y) の色を、まわりの 4 点からなめらかに求めて out へ入れる (r, g, b にアルファをかけた形、0〜1)。
 function sample_rgba(px: Uint32Array, w: number, h: number, x: number, y: number, out: Float32Array): void {
   out[0] = 0
   out[1] = 0
@@ -53,7 +46,6 @@ function sample_rgba(px: Uint32Array, w: number, h: number, x: number, y: number
   }
 }
 
-// sample_rgba の形の色を、RGBA の点にする。
 function sample_word(s: Float32Array): number {
   const alpha = s[3]
   if (alpha < 1 / 255) return 0
@@ -63,7 +55,6 @@ function sample_word(s: Float32Array): number {
   return (Math.round(alpha * 255) << 24 | blue << 16 | green << 8 | red) >>> 0
 }
 
-// a から b へ t (0〜1) だけ進んだ絵を out へ作る。f は動きのマップ。
 export function between_pixels(a: Uint32Array, b: Uint32Array, f: flow_t, t: number, w: number, h: number, out: Uint32Array): void {
   const nearest = t <= 0.5 ? 0 : 1
   for (let y = 0; y < h; y++) {

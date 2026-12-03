@@ -83,7 +83,6 @@ function clear_layer(g: globals_t, layer: number): number {
   return commit_pixels(g, { grp: hist_grp(), frame: g.doc.cur, changes: [{ layer, x: 0, y: 0, w: g.doc.w, h: g.doc.h, before }] })
 }
 
-// 普通ふでばこは1枚の紙なので、消去は3枚のレイヤーをまとめて消す。
 function clear_sheet(g: globals_t): number {
   stop_if_playing(g)
   const changes = [1, 2, 3].map(layer => {
@@ -105,7 +104,6 @@ export type cmds_t = {
   'frame.move': { a: number, b: number }
   'frame.add_many': number
   'frame.se_toggle': { i: number, bit: number }
-  // merge が 1 なら、続けて同じコマの長さを変えた分を、1回の「もどす」にまとめる。
   'frame.set_hold_range': { a: number, b: number, hold: number, merge?: number }
   'frame.insert_bulk': { at: number, frames: frame_t[], set_cur: number }
   'frame.append_bulk': { frames: frame_t[], set_cur: number }
@@ -140,7 +138,6 @@ export type cmds_t = {
   'doc.set_penbox': number
 }
 
-// 全部のコマから layer の絵をなくす。取っておいた状態 (hist_note_take) を書きかえないよう、絵のあるコマは新しいコマにする。
 function layer_empty(g: globals_t, layer: number): void {
   for (let i = 0; i < g.doc.frames.length; i++) {
     const frame = g.doc.frames[i]
@@ -153,7 +150,6 @@ function layer_empty(g: globals_t, layer: number): void {
   live_accept(layer, null)
 }
 
-// コマ全体の状態をもどしたあとに、作りなおす表示の控え。
 function note_caches_clear(): void {
   thumb_clear()
   doc_cache_clear()
@@ -356,7 +352,6 @@ export const frame_commands = {
     return 0
   },
 
-  // 作ったコマをまとめて入れる。1回の「もどす」で全部消える。
   'frame.insert_steps': (g: globals_t, p: { at: number, frames: frame_t[] }): number => {
     if (!Number.isFinite(p.at) || !Array.isArray(p.frames)) return err_bad
     if (!p.frames.length) return err_noop
@@ -380,7 +375,6 @@ export const frame_commands = {
     return 0
   },
 
-  // コマ全体と再生の速さを置きかえる。1回の「もどす」で全部もどる。
   'frame.note_apply': (g: globals_t, p: { frames: frame_t[], fps: number }): number => {
     if (!Array.isArray(p.frames) || !p.frames.length || !mode_speeds(g.doc.mode).includes(p.fps)) return err_bad
     if (p.frames.length > frame_limit(g)) return err_full
@@ -631,7 +625,6 @@ export const frame_commands = {
   'layer.delete': (g: globals_t, layer: number): number => {
     if (g.doc.mode !== mode_normal || !Number.isInteger(layer) || layer < 1 || layer > l_draw_max) return err_bad
     const index = g.doc.lord.indexOf(layer)
-    // さいごの1枚は消さない。
     if (index < 0 || g.doc.lord.length < 2) return err_bad
     stop_if_playing(g)
     const before = hist_note_take(g)
@@ -720,7 +713,6 @@ export const frame_commands = {
     return 0
   },
 
-  // ふでばこ (うごメモ3D): 0 は普通 (1枚の紙)、1 は上級 (3枚のレイヤー)。
   'doc.set_penbox': (g: globals_t, advanced: number): number => {
     if (g.doc.mode !== mode_3_d || (advanced !== 0 && advanced !== 1)) return err_bad
     const flags = advanced ? g.doc.meta.flags | kwz_flag_advanced : g.doc.meta.flags & ~kwz_flag_advanced

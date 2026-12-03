@@ -1,8 +1,6 @@
 import { pointer_capture } from '../dom'
 import { drag_slop } from '../h'
 
-// 横に並んだボタンの列を、マウス・ペンでもドラッグしてスライドできるようにする (指は標準のスクロールにまかせる)。
-// スライドしたあとのクリックは止めて、ボタンが押されないようにする。
 export function drag_scroll(el: HTMLElement): void {
   let pointer = -1
   let start_x = 0

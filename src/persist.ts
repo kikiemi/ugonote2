@@ -24,9 +24,7 @@ const st_auto = 'auto'
 export type slot_row_t = { key: string, name: string, ts: number, thumb: Blob | null, size: number }
 
 let save_state = 0
-// 保存が終わったら呼ぶ関数。ok は保存できたら 1。
 let save_waiters: ((ok: number) => void)[] = []
-// 保存しているあいだに、もう一度保存をたのまれたか。
 let save_again = 0
 let backoff = 2000
 let retry_t: ReturnType<typeof setTimeout> | 0 = 0
@@ -145,7 +143,6 @@ function pk_same(a: readonly (rle_t | null)[] | undefined, f: { readonly pk: rea
   return 1
 }
 
-// 保存が終わったときに、待っている関数を呼ぶ。保存中にたのまれた分があれば、先にそれを保存する。
 function save_finish(ok: number): void {
   if (ok && save_again) {
     save_again = 0
@@ -158,7 +155,6 @@ function save_finish(ok: number): void {
   for (const done of list) done(ok)
 }
 
-// この端末へ自動保存する。done は書きこみが終わってから呼ぶ (保存できたら 1)。
 export function store_save_auto(done?: (ok: number) => void): void {
   const g = st()
   if (!g.booted) {

@@ -16,7 +16,6 @@ import { image_file_decode, type image_file_source_t } from './image_file'
 import { modal_close, modal_set_cleanup } from './modal'
 import { sheet_open } from './sheet'
 
-// 色の名前。PPM と KWZ で色の並びがちがう (PPM の3番は青、KWZ の3番は黄)。
 const color_names: Record<flip_image_format_t, string[]> = { ppm: ['白', '黒', '赤', '青'], kwz: ['白', '黒', '赤', '黄', '緑', '青'] }
 
 function paper_options(format: flip_image_format_t, selected: number): string {

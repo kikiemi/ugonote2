@@ -7,9 +7,6 @@ import { clamp } from '../lib'
 import { layer_name, mode_allows_layer_alpha, mode_one_sheet } from '../mode'
 import { st } from '../state/store'
 
-// レイヤーの行の見え方。limit は一度に出す行の数 (0 なら全部)、first は出したい行の先頭、shown はいま出している行の先頭、
-// layer は前に選んでいたレイヤー。follow が 1 なら、選んだレイヤーの行が見える所へ first を動かす
-// (「ほか n 枚」で動かすと 0、ほかのレイヤーを選ぶと 1 にもどす)。
 const row_view = { limit: 0, first: 0, shown: 0, layer: -1, follow: 1 }
 
 const l_tints = ['#8A7B72', '#E0443B', '#2E6BE0', '#20A464', '#D48824', '#8C59C7', '#1F9FA8', '#D05C91', '#667085']
@@ -25,22 +22,18 @@ function layer_row_create(layer: number): HTMLElement {
   return row
 }
 
-// 行を limit 行だけ出し、のこりは上下の「ほか n 枚」のボタンにまとめる。写真の行 (いちばん下) はいつも出す。
 function layer_rows_render(): void {
   const rows = q('layer_rows').querySelectorAll<HTMLElement>('.lrow')
   const count = rows.length - 1
   const limit = row_view.limit && row_view.limit < count ? row_view.limit : count
   const layer = st().pen.layer
-  // 選んでいるレイヤーが変わったら、その行が見える所へ動かす。
   if (layer !== row_view.layer) {
     row_view.layer = layer
     row_view.follow = 1
   }
-  // 出す行の数は、入りきるまで何度か減らして決めるので、そのたびに選んでいる行を真ん中へもどす。
   if (row_view.follow && limit < count) {
     for (let i = 0; i < count; i++) if (rows[i].dataset.l === String(layer)) row_view.first = i - (limit >> 1)
   }
-  // 測りなおしのあいだは行の数が何度か変わるので、first はおさめた値で上書きしない (見ていた所へもどれるように)。
   const first = clamp(row_view.first, 0, count - limit)
   row_view.shown = first
   for (let i = 0; i < count; i++) rows[i].classList.toggle('folded', i < first || i >= first + limit)
@@ -55,13 +48,11 @@ function layer_rows_render(): void {
   query(down, 'span').textContent = tr_line('下に ' + below + '枚')
 }
 
-// 一度に出す行の数を決める (0 なら全部)。
 export function layer_rows_limit(limit: number): void {
   row_view.limit = limit
   layer_rows_render()
 }
 
-// 「ほか n 枚」のボタンで、出す行を上下へ動かす。
 export function layer_rows_move(direction: number): void {
   row_view.follow = 0
   row_view.first = row_view.shown + direction * Math.max(1, row_view.limit - 1)

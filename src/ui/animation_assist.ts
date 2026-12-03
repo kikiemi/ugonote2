@@ -164,7 +164,6 @@ function preview_size(): { w: number, h: number } {
   return { w: Math.max(160, Math.round(g.doc.w * scale)), h: Math.max(100, Math.round(g.doc.h * scale)) }
 }
 
-// うごきアシスト。見本を見ながら、ゆらぎ・動き・コマにする の3ページで設定する。
 export function modal_animation_assist(): void {
   dispatch('frame.sync_live', null)
   const g = st()
@@ -353,7 +352,6 @@ export function modal_animation_assist(): void {
   query(box, '#aa_between').addEventListener('click', () => {
     const count = Number(between_count.value)
     modal_close()
-    // ノーマルモードでは、絵の動きを読んで作る。
     if (runtime) aid_between_run(g.doc.cur, g.doc.cur + 1, g.doc.cur + 1, count, ease_even)
     else between_frames(count)
   })

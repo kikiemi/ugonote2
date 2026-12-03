@@ -43,11 +43,9 @@ let nd_kind = -1
 let nd_shape_rand: nd_rand_t | null = null
 let nd_box = [0, 0, -1, -1]
 const nd_frame = 1000 / 60
-// うごメモ3D のタッチの補正 (nativetouch)。実機と同じく、ペンを離しても状態は持ち越す。
 const nt = nt_make()
 let nt_count = 0
 let nt_quirk = 0
-// うごメモ (DSi) は別の描画処理 (dsidraw)。タッチを1フレームに4回読む。
 let ds_states: { st: ds_state_t, fx: number, fy: number }[] = []
 let ds_count = 0
 let ds_shape_seed = 0
@@ -135,7 +133,6 @@ function shape_constrain(x: number, y: number): [number, number] {
   return [anchor[0] + Math.sign(x - anchor[0] || 1) * s, anchor[1] + Math.sign(y - anchor[1] || 1) * s]
 }
 
-// ドットは、前に塗ったマスから今のマスまでを、すき間なくつないで塗る (細かいマスで速く動かしても途切れない)。
 function stamp_cell(bx: number, by: number): void {
   const g = st()
   const n = clamp(g.pen.pxn, 2, Math.min(256, g.doc.w))
@@ -269,7 +266,6 @@ function snap_take(): void {
   x.drawImage(live_canvas(g.pen.layer), 0, 0)
 }
 
-// うごメモ・うごメモ3Dモードのペイントは、バケツ以外ならペン先で塗る。
 export function tool_fill_brush(): number {
   const g = st()
   return g.doc.mode !== mode_normal && g.pen.native_paint !== native_paint_bucket ? 1 : 0
@@ -285,7 +281,6 @@ function nd_map(s: { fx: number, fy: number }, x: number, y: number): [number, n
   return [s.fx ? g.doc.w - 1 - x : x, s.fy ? g.doc.h - 1 - y : y]
 }
 
-// 描くレイヤーの絵を取り出す。普通ふでばこ (うごメモ3D) は1枚の紙として描くので、ほかの2枚のレイヤーの同じ点も消す。
 function nd_open(): nd_surface_t {
   const g = st()
   const ls = [g.pen.layer]
@@ -317,7 +312,6 @@ function nd_commit(grp: number): void {
   dispatch('frame.commit_pixels', { grp, frame: g.doc.cur, changes })
 }
 
-// DSi のブラシ番号と設定を、いまの道具・ペン先・もようから決める。
 function ds_make(s: nd_surface_t, kind: number): ds_state_t {
   const g = st()
   const box = ds_box_of_pat(g.pen.pat)
@@ -332,7 +326,6 @@ function ds_make(s: nd_surface_t, kind: number): ds_state_t {
   return ds
 }
 
-// 対称描画のぶんも含めた、描く向き (左右・上下の反転) の組。
 function nd_flips(): [number, number][] {
   const g = st()
   const out: [number, number][] = [[0, 0]]
@@ -361,7 +354,6 @@ function nd_start(bx: number, by: number): void {
   nd_raf = requestAnimationFrame(nd_loop)
 }
 
-// 実機はフレーム (60fps) ごとに入力を区切る。DSi は止まっていても毎回ブラシを呼び、3D は補正 (nativetouch) が点を出したときだけ呼ぶ。
 function nd_loop(now: number): void {
   nd_raf = 0
   if (!nd_surf) return
@@ -390,7 +382,6 @@ function nd_finish(bx: number, by: number): void {
   nd_raf = 0
 }
 
-// DSi: 触れた点で描き始め、そのあとはタッチを1フレームに4回読む。
 function ds_start(kind: number): void {
   const s = nd_surf!
   ds_states = nd_flips().map(([fx, fy]) => ({ st: ds_make(s, kind), fx, fy }))
@@ -403,8 +394,6 @@ function ds_start(kind: number): void {
   ds_count = 1
 }
 
-// DSi: 前に読んだ位置から今の位置までを、そのあいだに読む回数で割って並べる。
-// 描き始めのフレームのあいだは、実機と同じく「描き始め」の印を立てたままにする。
 function ds_advance(n: number): void {
   const tx = Math.floor(nd_at[0])
   const ty = Math.floor(nd_at[1])
@@ -423,7 +412,6 @@ function ds_advance(n: number): void {
   nd_done = [tx, ty]
 }
 
-// DSi: 実機はペンを離したときに、最後の点でもう一度ブラシを呼ぶ。
 function ds_finish(): void {
   if (nd_moved()) ds_advance(1)
   for (const d of ds_states) {
@@ -433,7 +421,6 @@ function ds_finish(): void {
   nd_flush()
 }
 
-// 3D: 触れたフレームから補正 (nativetouch) にかける。描き始めの点は、補正が出したときに nd_begin へ渡る。
 function nt_start(kind: number): void {
   const g = st()
   const s = nd_surf!
@@ -443,8 +430,6 @@ function nt_start(kind: number): void {
   nt_advance(1, nd_clock)
 }
 
-// 3D: 実機はタッチを 4ms ごと (1フレームに4〜5回) に読む。前に読んだ位置から今の位置までを、その回数で割って並べる。
-// 補正は実機の画面の座標で行う (紙の左上が (5, 5))。
 function nt_advance(n: number, now: number): void {
   const tx = Math.floor(nd_at[0])
   const ty = Math.floor(nd_at[1])
@@ -474,7 +459,6 @@ function nt_apply(pts: nt_point_t[]): void {
   }
 }
 
-// 3D: 離したあとの数フレームで、補正に残っている点が出る (軽くたたいたときの点もここで打たれる)。
 function nt_finish(): void {
   if (nd_moved()) {
     nd_clock += nd_frame
@@ -506,7 +490,6 @@ function nd_stop(): void {
   ds_states = []
 }
 
-// 図形は実機と同じく、動かすたびに元の絵へ戻してから今のペン先で描き直す。
 function nd_shape_start(kind: number, bx: number, by: number): void {
   nd_surf = nd_open()
   if (st().pen.pat) nd_surf.mask = nd_tile()
@@ -544,7 +527,6 @@ function nd_shape_render(): void {
   dirty(d_stage)
 }
 
-// DSi には図形がないので (ugonote2 の追加機能)、いまのペンで図形のふちを順にたどって描く。
 function ds_shape(s: nd_surface_t, kind: number, ax: number, ay: number, bx: number, by: number, held: number): void {
   const [ex, ey] = nd_constrain(kind, ax, ay, bx, by, held)
   let path: [number, number][] = [[ax, ay], [ex, ey]]
@@ -879,7 +861,6 @@ function fill_all_same(bx: number, by: number): void {
   sfx_play('tap')
 }
 
-// 実機のバケツ: 上級ふでばこは今のレイヤーだけ、普通ふでばこは一番上に見えている色で範囲を決める。
 function native_bucket(bx: number, by: number): void {
   const g = st()
   const s = nd_open()
@@ -1011,7 +992,6 @@ export function tf_commit(): void {
   tf_snaps = []
 }
 
-// restore が 0 のときは、もとの絵へもどさずに捨てる (コマが変わってしまったとき)。
 export function tf_cancel(restore = 1): void {
   if (!tf_snaps.length) return
   const g = st()

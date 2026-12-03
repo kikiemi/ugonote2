@@ -10,8 +10,6 @@ import { toolbox_open } from './toolbox'
 import { tf_open } from './tool_input'
 import { layer_cover } from './workspace_layout'
 
-// 横向きのスマホでは、レイヤーの列をいまのレイヤー1つにたたんでおき、押すとほかのレイヤーと「レイヤー」を横にならべる。
-// レイヤーのパネルを開いているあいだは、ならべたままにする。
 function layer_folded(): boolean {
   return document.body.dataset.workspace === 'landscape' && q('layer_stack').dataset.open !== '1' && pop_is_open() !== 'pop_layer'
 }
@@ -21,7 +19,6 @@ export function layer_fold(open: number): void {
   layer_cover()
 }
 
-// 右メニュー。道具のボタンは、選んでいない道具なら持ちかえ、選んでいる道具ならその設定を開け閉めする。
 export function dock_events(): void {
   const pick = (button: HTMLElement, tool: number, page: string): void => {
     if (st().pen.tool === tool && tool_has_options(tool)) {
@@ -118,7 +115,6 @@ export function pop_chrome_events(): void {
     pop_close()
     rail_sheet(0)
   }
-  // メニューの外をさわったら閉じる。「うごかす」のあいだだけは、紙をさわってコマ全体をうごかせるように通す。
   q('pop_scrim').addEventListener('pointerdown', e => {
     if (pop_is_open() === 'pop_tf') {
       e.preventDefault()
@@ -143,7 +139,6 @@ export function outside_close(): void {
     e => {
       const t = e.target as HTMLElement
       if (!q('ctx_menu').classList.contains('hide') && !t.closest('#ctx_menu, #tl_more_btn')) ctx_hide()
-      // ならべたレイヤーの列は、ほかの所をさわったらたたむ。紙をさわったときは、メニューと同じく、たたむだけで線は引かない。
       if (q('layer_stack').dataset.open === '1' && !t.closest('#layer_stack')) {
         layer_fold(0)
         if (t.closest('#stage_wrap') && !pop_is_open()) {
@@ -154,7 +149,6 @@ export function outside_close(): void {
       }
       if (!pop_is_open() && !q('rail').classList.contains('on')) return
       if (t.closest('.pop, #pop_scrim, #rail, #stage_wrap')) return
-      // メニューを開くボタンと、レイヤーのパネルを開いているときのレイヤーの列は、それぞれのボタンの動きにまかせる。ほかの所をさわったら閉じる。
       if (t.closest('[aria-controls], [aria-haspopup]')) return
       if (pop_is_open() === 'pop_layer' && t.closest('#layer_stack')) return
       pop_close()

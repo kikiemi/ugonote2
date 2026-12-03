@@ -142,7 +142,6 @@ export const pen_commands = {
   'pen.set_pat': (g: globals_t, p: number): number => {
     if (!Number.isInteger(p) || p < 0 || p > pat_custom) return err_bad
     if (p === pat_custom && !paint_active(g.doc.mode, g.pen.paint_tile, g.pen.paint_tile_normal)) return err_noop
-    // ペンはいつもベタ。ペンのままもようを選んだときは模様ブラシに持ちかえる。
     if (g.pen.tool === t_pen && p) {
       g.pen.prev_tool = t_pen
       pen_tool_memory(g.pen, t_pen, t_patbrush)

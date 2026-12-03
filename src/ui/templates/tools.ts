@@ -9,11 +9,8 @@ import { action_tile, switch_row } from './parts'
 import { sheet_html } from './sheet'
 import { toolbox_settings_html } from './toolbox'
 
-// 道具箱の道具一覧で、この道具の前に入れる見出し。
 const rail_sep_before = new Map<number, string>([[t_line, 'かたち'], [t_select, 'えらぶ・うごかす']])
 
-// 図形は1行だけならべ、のこりは「その他」(図形の設定のページ) から選ぶ。何こならべるかは、道具箱の列の数で
-// rail_shapes.ts が決める (はじめは shape_row こ)。のこりの図形のボタンも、選んだ道具の表示をそろえるために作っておく。
 function shape_class(t: number): string {
   return shape_index(t) >= shape_row ? ' rshape_more' : ''
 }
@@ -90,7 +87,6 @@ function shape_pop(): string {
   return s
 }
 
-// 道具の設定のまとまり。data-options-page が下のタブのページ。
 export function tool_pop(): string {
   return `
   <div class="pbk" id="blk_shape" data-options-page="shape">
@@ -157,7 +153,6 @@ export function color_pop(): string {
   <section class="opt"><button class="link_row" id="paper_color_btn">${ic('note')}<span>紙の色</span><span id="paper_chip" aria-hidden="true"></span>${ic('next')}</button></section>`
 }
 
-// レイヤーのパネル。レイヤーの一覧と操作、写真レイヤーの2ページ。
 export function layer_pop(): string {
   return sheet_html({
     icon: 'layers',
@@ -196,7 +191,6 @@ export function layer_pop(): string {
   })
 }
 
-// 道具の設定と色の画面。設定の右上の「色」で色の画面へ、色の画面の「設定」で設定へもどる。
 export function drawing_html(): string {
   return `<aside id="drawing_bay" aria-label="描くためのどうぐ">
     <nav id="rail" role="dialog" aria-label="道具箱">${rail()}</nav>

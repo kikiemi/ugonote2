@@ -13,7 +13,7 @@ import { canvas_flip, canvas_affine } from '../../gfx'
 import { d_all, err_bad, err_noop, err_full, hold_max, l_base_n, l_draw_default, l_draw_max, l_n, mode_3_d, mode_normal, pal_std, anim_fx_zero, note_meta_zero, type frame_t, type mark_def_t, type note_meta_t } from '../../h'
 import { hist_clear, hist_grp, hist_note_push, hist_note_take, hist_pix, rect_grab } from '../../hist'
 import { canvas_affine_matrix, canvas_make, clamp } from '../../lib'
-import { mode_allows_runtime_anim, mode_canvas, mode_frame_limit, mode_ink, mode_name, mode_one_sheet, mode_speeds, mode_speed_index, mode_order, mode_pal, mode_paper_opts, sheet_layer } from '../../mode'
+import { mode_allows_runtime_anim, mode_canvas, mode_frame_limit, mode_ink, mode_name, mode_of_res, mode_one_sheet, mode_speeds, mode_speed_index, mode_order, mode_pal, mode_paper_opts, sheet_layer } from '../../mode'
 import { paint_active, pat_custom } from '../../paint'
 import { pen_mode_normalize } from '../../penprofile'
 import { flo_cancel, sel_clear } from '../../sel'
@@ -54,7 +54,6 @@ export type flip_loaded_t = {
   bgm_rate: number
   bgm_fps: number
   se: (Int16Array | null)[]
-  // 通常モードで開くときのレイヤーの重なり (上から)。なければ A・B・C。
   lord?: number[]
 }
 
@@ -93,7 +92,6 @@ function mode_normalize(g: globals_t): void {
     g.pen.pat_mem = g.pen.pat_mem.map(p => p === pat_custom ? 0 : p)
   }
   const inks = mode_ink(mode)
-  // うごメモ系のモードは3枚のレイヤーで描くので、ノーマルモードで消したレイヤーをもどす。
   if (mode !== mode_normal) {
     for (let layer = 1; layer <= l_draw_default; layer++) {
       if (g.doc.lord.indexOf(layer) >= 0) continue
@@ -232,7 +230,6 @@ function normalize_vis(src: ArrayLike<number> | null | undefined): Uint8Array {
   return out
 }
 
-// レイヤーの順をととのえる。ノーマルモードで消したレイヤーはもどさない (1枚もなければ、はじめの3枚にする)。
 function normalize_order(src: readonly number[] | null | undefined, mode: number): number[] {
   const out: number[] = []
   if (src) {
@@ -283,7 +280,14 @@ export const project_commands = {
     if (!valid_size(p.w, p.h)) return err_bad
     snd_load_epoch_bump()
     stop_all(g)
-    doc_reset(g, p.w, p.h, p.ratio, p.res, p.paper)
+    const mode = mode_of_res(p.res)
+    if (mode === mode_normal) doc_reset(g, p.w, p.h, p.ratio, p.res, p.paper)
+    else {
+      const mc = mode_canvas(mode)
+      doc_reset(g, mc.w, mc.h, mc.ratio, mc.res, p.paper)
+      g.doc.mode = mode
+      g.doc.fps = mode_speeds(mode)[mode_speed_index(mode, g.doc.fps)]
+    }
     return project_new_body(g, p.name)
   },
 
@@ -429,7 +433,6 @@ export const project_commands = {
     const op = (c: HTMLCanvasElement): HTMLCanvasElement => transform ? canvas_affine(c, transform.angle, transform.smooth, transform.scale, transform.dx, transform.dy) : canvas_flip(c, p.kind === 'fliph' ? 1 : 0)
     if (p.scope === 'all') {
       const matrix: [number, number, number, number, number, number] = transform ? canvas_affine_matrix(g.doc.w, g.doc.h, transform.angle, transform.scale, transform.dx, transform.dy) : p.kind === 'fliph' ? [-1, 0, 0, 1, g.doc.w, 0] : [1, 0, 0, -1, 0, g.doc.h]
-      // 取っておいたコマを書きかえないよう、全部のコマを新しいコマにしてから変える。
       const before = hist_note_take(g)
       g.doc.frames = g.doc.frames.map(frame => ({ ...frame }))
       doc_transform_all(g, op, transform?.source, packed => pixel_source_transform(packed, g.doc.w, g.doc.h, ...matrix))

@@ -38,7 +38,6 @@ function meta_for_ppm(): flip_meta_t {
   const now = Math.floor(Date.now() / 1000)
   if (!m.created) m.created = now
   m.modified = now
-  // 実機は保存のたびに1足し、1000 になったら 0 に戻す。
   m.edits = (m.edits | 0) + 1
   if (m.edits >= 1000) m.edits = 0
   const mm = /^([0-9A-F]{6})_([0-9A-F]{13})_\d{3}$/.exec(m.cur_fn)
@@ -360,7 +359,6 @@ export function exp_ppm(on_p: (p: number) => void, done: (bytes: Uint8Array | nu
         const notes: string[] = []
         if (dropped) notes.push('SE4はPPM非対応なので外しました')
         if (frames.length !== n) notes.push(animated ? '再生時の動きとホールドをコマへ展開' : 'ホールドはコマ複製で再現')
-        // 実機は 0x100090 バイトを超える PPM を開けず、コマのデータが 0xb3e20 バイトに達すると続きを描けない。
         const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
         const frame_data = bytes.length >= 0x6a8 ? dv.getUint32(4, true) - 8 - dv.getUint16(0x6a0, true) : 0
         if (bytes.length > 0x100090) notes.push('実機で開ける大きさ（1MB）を超えています')

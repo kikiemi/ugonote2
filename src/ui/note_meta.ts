@@ -10,7 +10,6 @@ function region_of(id: string): string {
   return ppm_region_of(id) !== '?' ? ppm_region_of(id) : kwz_region_of(kwz_fsid_format(id))
 }
 
-// うごメモのファイルに書きこむ作者・ID・ファイル名の画面。
 export function modal_note_meta(): void {
   const m0 = st().doc.meta
   const date = (t: number) => (t ? new Date(t * 1000).toLocaleString(lang === 'en' ? 'en-US' : 'ja-JP') : '—')

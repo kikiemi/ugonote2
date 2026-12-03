@@ -20,7 +20,6 @@ import { tool_pick } from './stage_input'
 import { anim_stop } from './playback'
 import { flo_active } from '../sel'
 
-// 道具箱の道具一覧。選んでいる道具をもう一度押すと、その設定を開け閉めする。
 export function rail_events(): void {
   q('rail_tools').addEventListener('click', e => {
     const button = (e.target as HTMLElement).closest<HTMLElement>('.rb[data-t]')
@@ -33,16 +32,13 @@ export function rail_events(): void {
     tool_pick(t)
     if (pop_is_open() === 'pop_tool') pop_open('pop_tool', button)
   })
-  // 道具箱の大きさが変わったら、図形の1行をならべなおす (つぎの描きなおしのときに。大きさを見ている最中に形を変えないように)。
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => requestAnimationFrame(rail_shapes_render)).observe(q('rail_tools'))
-  // 「その他」: 図形の設定のページで、ほかの図形とマイマークから選ぶ。図形を持っていなければ、最後に使った図形を持つ。
   q('tl_shape_more').addEventListener('click', () => {
     const button = q('tl_shape_more')
     if (!is_shape_tool(st().pen.tool)) tool_pick(shape_memory.tool)
     tool_page_show('shape')
     pop_toggle('pop_tool', button)
   })
-  // 道具の設定から色へ飛び、色の画面の「設定」でもとの設定へもどる。
   q('tool_color_btn').addEventListener('click', () => pop_open('pop_color', q('tool_color_btn')))
   q('color_back').addEventListener('click', () => pop_open('pop_tool', q('dock_settings')))
 }
@@ -71,7 +67,6 @@ export function color_pop_events(): void {
       sfx_play('tap')
     })
   }
-  // 色をえらぶ。えらんでいる色をもう一度押したら、色の画面を閉じる。
   for (const id of ['pal_grid', 'cust_grid']) {
     q(id).addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('.palc')
@@ -118,7 +113,6 @@ export function color_pop_events(): void {
   q('hex_in').addEventListener('blur', apply_hex)
 }
 
-// 道具の設定。一覧から選ぶボタンは data-* でまとめて受け、切りかえと数値はそれぞれの部品で受ける。
 export function tool_pop_events(): void {
   q('pop_tool').addEventListener('click', e => {
     const button = (e.target as HTMLElement).closest<HTMLElement>('[data-sz], [data-pat], [data-b], [data-native-tip], [data-native-eraser], [data-native-paint], [data-shape], [data-pixel-count], #native_pen_font')
@@ -128,7 +122,6 @@ export function tool_pop_events(): void {
       tool_pick(t_text)
       return
     }
-    // 選んでいるものをもう一度押したら、設定を閉じて描く画面にもどる。
     if (button.classList.contains('on') || button.getAttribute('aria-pressed') === 'true') {
       pop_close()
       sfx_play('tap')
@@ -146,7 +139,6 @@ export function tool_pop_events(): void {
       if (!pen_tool(st().pen.tool)) tool_pick(t_pen)
     }
     sfx_play('tap')
-    // ペンは、選んだらすぐ描けるよう、1回で設定を閉じる。
     if (d.b || d.nativeTip) pop_close()
   })
   const toggles: [string, () => void][] = [
@@ -167,7 +159,6 @@ export function tool_pop_events(): void {
       sfx_play('tap')
     })
   }
-  // 数値の欄。打ちかけ (空や最小より小さい値) のあいだは反映しない。
   const numbers: [string, number, (v: number) => void][] = [
     ['opt_smooth', 0, v => dispatch('pen.set_smooth', v)],
     ['opt_alpha', 0, v => dispatch('pen.set_alpha_pct', v)],
@@ -189,7 +180,6 @@ export function tool_pop_events(): void {
 
 let tf_target = -1
 
-// 「うごかす」の画面。開くとコマ全体を紙の上で直接うごかせるようになる (frame_move.ts)。
 export function tf_open(): void {
   pop_toggle('pop_tf', q('tf_btn'))
   if (pop_is_open() !== 'pop_tf') return
@@ -251,7 +241,6 @@ export function layer_pop_events(): void {
         q('photo_layer_btn').click()
         return
       }
-      // 描いているレイヤーをもう一度押したら、レイヤーの画面を閉じる。
       if (layer === st().pen.layer) pop_close()
       else dispatch('pen.set_layer', layer)
       sfx_play('tap')
@@ -266,7 +255,6 @@ export function layer_pop_events(): void {
 
 let mark_lp: ReturnType<typeof setTimeout> | 0 = 0
 
-// マークの一覧 (マイマークの画面と、図形のページ)。押すとスタンプ、長押しで削除。
 function mark_grid_events(id: string): void {
   const g = st()
   q(id).addEventListener('click', e => {
@@ -309,7 +297,6 @@ export function mark_events(): void {
   q('shape_mark_manage').addEventListener('click', () => pop_open('pop_mark', q('mark_btn')))
   mark_grid_events('mark_grid')
   mark_grid_events('shape_mark_grid')
-  // 範囲をえらんでいなければ、はんいの道具にして、えらんでから操作バーの「マーク登録」で登録してもらう。
   q('mark_add_sel').addEventListener('click', () => {
     if (!st().sel.has) {
       mark_wait_start(st().pen.tool)

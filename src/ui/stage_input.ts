@@ -171,7 +171,6 @@ export function stage_pointer_out(e: PointerEvent): void {
   stage_interrupt()
 }
 
-// 2本の指の位置を、紙の上の座標で。
 function pinch_points(): [[number, number], [number, number]] {
   const v = st().view
   const [a, b] = [...ptrs.values()].map(([x, y]): [number, number] => [(x - v.px) / v.z, (y - v.py) / v.z])
@@ -204,7 +203,6 @@ function pinch_move(): void {
   dispatch('view.set_viewport', { z: nz, px: mid[0] - bx * nz, py: mid[1] - by * nz })
 }
 
-// 実機は押したまま止めると ふで が太り、てんてん・スプレーが重なるので、うごメモ系のペンとケシゴムでは長押しスポイトにしない。
 function eyedrop_tool(): number {
   const g = st()
   if (g.doc.mode !== mode_normal && (pen_tool(g.pen.tool) || g.pen.tool === t_eraser)) return 0
@@ -327,7 +325,6 @@ export function stage_down(e: PointerEvent, through_control = false): void {
     return
   }
   if (ptrs.size > 2) return
-  // コマ全体をうごかしているあいだは、どの道具でもドラッグで紙をうごかす。
   if (frame_move_on() && e.button !== 1) {
     const [bx, by] = board_xy(e)
     frame_move_down(bx, by)

@@ -1,29 +1,19 @@
-// あみ点・しま・市松などの、くり返し模様を見つける。
-// 模様は2つの向きにくり返すので、1つの向きにしかつづかない線と見分けられる。
 
 import { blob_list, box, integral } from './bitmap'
 
-// まばらな点の模様 (sparse_tone の結果)。dots は模様の点、cover は模様が広がっている所。
 export type sparse_t = { dots: Uint8Array, cover: Uint8Array }
 
-// 模様のくり返しを調べるずらし幅 (x, y のくり返し)。うごメモの模様はほとんど 4 点以内でくり返す。
-// 6 点のものは、6 点ごとに切れ目のあるしま (れんがのような模様) のため。
 const shifts = Int8Array.of(
   1, 0, 0, 1, 1, 1, 1, -1, 2, 0, 0, 2, 2, 2, 2, -2, 2, 1, 1, 2, 2, -1, 1, -2,
   3, 0, 0, 3, 3, 3, 3, -3, 4, 0, 0, 4, 6, 0, 0, 6,
 )
 const shift_n = shifts.length / 2
 const long_from = 18
-// 縦か横に1点ずらしても重なる所 (線がつづいている所)。
 const along_line = 1 << 0 | 1 << 1
 
-// 向きが 40° 以上ちがう2つのずらし幅の組 (短いものから。ずらし幅の番号2つのくり返し)。
 const pairs = make_pairs()
-// 2つのずらし幅の組の順位 (使えない組は -1)。くり返している向きのうち、いちばん短い組を選ぶのに使う。
 const pair_rank = make_pair_rank(pairs)
 
-// 向きが 40° 以上ちがう2つのずらし幅の組を、2つの長さの和の短い順に (同じ長さは見つけた順に) ならべる。
-// 階段になった線のふちは、ふちに沿った近い2方向 (たとえば 2:1 と 1:0) でもくり返して見えるので、その組は使わない。
 function make_pairs(): Int16Array {
   const first: number[] = []
   const second: number[] = []
@@ -35,7 +25,6 @@ function make_pairs(): Int16Array {
       const bx = shifts[j * 2]
       const by = shifts[j * 2 + 1]
       if (Math.abs(ax * bx + ay * by) > Math.cos(40 * Math.PI / 180) * Math.hypot(ax, ay) * Math.hypot(bx, by)) continue
-      // 長さの順の所へ入れる (同じ長さのものの後ろへ)。
       const len = Math.hypot(ax, ay) + Math.hypot(bx, by)
       let at = length.length
       while (at > 0 && length[at - 1] > len) at--
@@ -52,7 +41,6 @@ function make_pairs(): Int16Array {
   return out
 }
 
-// ずらし幅の番号2つから、その組の順位を引く表。
 function make_pair_rank(list: Int16Array): Int16Array {
   const out = new Int16Array(shift_n * shift_n).fill(-1)
   for (let k = 0; k < list.length / 2; k++) {
@@ -63,9 +51,6 @@ function make_pair_rank(list: Int16Array): Int16Array {
 }
 
 
-// 規則正しい模様の点 (残りは模様では説明できない点で、線として描く)。模様がなければ null。
-// radius はくり返しを調べる窓の半径、ratio は窓の中で重ならなければならない割合 (ふつうは 7×7 で 95%)。
-// 絵のある所だけを (まわりに余白をつけて) 切り出して調べる。
 export function tone_pattern(m: Uint8Array, w: number, h: number, radius = 3, ratio = 0.95): Uint8Array | null {
   let x0 = w
   let y0 = h
@@ -98,12 +83,10 @@ export function tone_pattern(m: Uint8Array, w: number, h: number, radius = 3, ra
   return out
 }
 
-// tone_pattern の本体 (切り出した所で調べる)。
 function pattern_area(m: Uint8Array, w: number, h: number, radius: number, ratio: number): Uint8Array | null {
   const n = w * h
   const s1 = w + 1
   const sum = integral(m, w, h)
-  // 1. 窓の中が「点もすきまもある」所だけを調べる。窓の四すみの位置と広さはここで覚えておく。
   const list: number[] = []
   const corners: number[] = []
   for (let y = 0; y < h; y++) {
@@ -123,10 +106,6 @@ function pattern_area(m: Uint8Array, w: number, h: number, radius: number, ratio
   }
   const cand_n = list.length
   if (cand_n < 8) return null
-  // 2. それぞれのずらし幅で、窓の中の点がほぼすべて重なるか (くり返しになっているか) を調べる。
-  // 前へずらした数と後ろへずらした数の多いほうで見る (模様のきわや絵のはしでも、内側へ向けて数えられる)。
-  // ほとんどがベタで穴が少しだけの所は、どうずらしても重なってしまうので、少ないほうの点 (模様の目) どうしが
-  // ずらした先でも重なることも確かめる。
   const pass = new Uint32Array(n)
   const all = new Int32Array(s1 * (h + 1))
   const on = new Int32Array(s1 * (h + 1))
@@ -135,7 +114,6 @@ function pattern_area(m: Uint8Array, w: number, h: number, radius: number, ratio
     for (let k = 1; k >= -1; k -= 2) {
       const dx = shifts[si * 2] * k
       const dy = shifts[si * 2 + 1] * k
-      // ずらした先が絵の外になる所は「重ならない」とする。内側の範囲だけ比べる。
       const xa = Math.max(0, -dx)
       const xb = Math.min(w, w - dx)
       for (let y = 0; y < h; y++) {
@@ -173,7 +151,6 @@ function pattern_area(m: Uint8Array, w: number, h: number, radius: number, ratio
       }
     }
   }
-  // 3. 2方向にくり返している所を、模様の芯とする。
   const core = new Uint8Array(n)
   const pair = new Int16Array(n).fill(-1)
   let core_n = 0
@@ -191,13 +168,11 @@ function pattern_area(m: Uint8Array, w: number, h: number, radius: number, ratio
       }
     }
     if (best < 0) continue
-    // 6 点のくり返しは、線がつづいている所では使わない (等間隔にならべた線を、塗りにしてしまわないように)。
     if ((pairs[best * 2] >= long_from || pairs[best * 2 + 1] >= long_from) && bits & along_line) continue
     core[i] = 1
     pair[i] = best
     core_n++
   }
-  // 線のかどなどで、たまたま数点だけ芯になった所は捨てる (本当の模様の芯はまとまった広さがある)。
   const cores = blob_list(core, w, h, 1)
   for (let k = 0; k < cores.count; k++) {
     if (cores.start[k + 1] - cores.start[k] > 7) continue
@@ -209,7 +184,6 @@ function pattern_area(m: Uint8Array, w: number, h: number, radius: number, ratio
     }
   }
   if (!core_n) return null
-  // 4. 芯のまわり (窓の広さ) に、その模様のくり返し方を広げる。
   const near = new Int16Array(n).fill(-1)
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -222,8 +196,6 @@ function pattern_area(m: Uint8Array, w: number, h: number, radius: number, ratio
       }
     }
   }
-  // 5. 模様がそこにあるべき点 (くり返した先の、芯とそのとなりの点の多数決) を求め、実際の点と合っているかを見る。
-  // 窓が入りきらない細い模様では、芯にならない段もあるので、芯のとなりまでを手本にする。
   const trust = new Uint8Array(n)
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -260,7 +232,6 @@ function pattern_area(m: Uint8Array, w: number, h: number, radius: number, ratio
       if (votes) expect[i] = on * 2 > votes ? 1 : on * 2 < votes ? 0 : m[i]
     }
   }
-  // 6. まわり 3×3 がすべて模様どおりの所を芯にし、1点ぶん広げて模様の所とする (線のきわまで模様とみる)。
   const strict = new Uint8Array(n)
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -296,7 +267,6 @@ function pattern_area(m: Uint8Array, w: number, h: number, radius: number, ratio
     }
   }
   if (!region_n) return null
-  // 7. 模様で説明できない点が線。模様の点と重なって1点だけ切れた線は、両どなりが線ならつなぐ。
   const pattern = new Uint8Array(n)
   const line = new Uint8Array(n)
   for (let i = 0; i < n; i++) {
@@ -315,8 +285,6 @@ function pattern_area(m: Uint8Array, w: number, h: number, radius: number, ratio
       }
     }
   }
-  // 模様の中やきわに残った、6点までの小さな線のかけらは模様の点とみなす (曲線にすると黒い粒に見えるため)。
-  // 先に模様にしたかけらの所も、あとのかけらのまわりとして数える。
   const bits = blob_list(joined, w, h, 1)
   for (let b = 0; b < bits.count; b++) {
     const begin = bits.start[b]
@@ -348,12 +316,10 @@ function pattern_area(m: Uint8Array, w: number, h: number, radius: number, ratio
   return pattern
 }
 
-// i の点が、模様からあるべき点のとおりか。
 function as_expected(expect: Int8Array, m: Uint8Array, i: number): boolean {
   return expect[i] >= 0 && expect[i] === m[i]
 }
 
-// 最大公約数 (負の数は正にしてから)。
 function gcd_abs(p: number, q: number): number {
   p = Math.abs(p)
   q = Math.abs(q)
@@ -365,17 +331,9 @@ function gcd_abs(p: number, q: number): number {
   return p
 }
 
-// まばらな点の模様 (小さな点が、6点ほどまでの間をあけて規則正しくならんだもの) と、それを間引いて濃さを変えた
-// ぼかし (横線のぼかしなど)。7×7 の窓には点が数個しか入らず、tone_pattern ではくり返しを確かめられないので、
-// 点どうしの位置で調べる。まわり (13×13) の 8 つ以上の点が、すべて1つの格子 (点のない格子の目があってもよい) に
-// 乗っていて、点が線のように1列や2列にならんでいない所の点と、そこから同じ格子でつながる点を、模様の点とする。
-// dots は模様の点、cover は模様が広がっている所 (模様の点のあいだの、12点までのすきまを埋めた所)。
-// 模様がなければ null。
 export function sparse_tone(m: Uint8Array, w: number, h: number): sparse_t | null {
   const n = w * h
   const reach = 6
-  // 1. 点: 2×2 に入る、4点までのまとまり。いちばん上の左の点を、その点の位置とする。
-  // part は、点ごとの、まとまりの一覧での番号。
   const at = new Int32Array(n).fill(-1)
   const pos: number[] = []
   const part: number[] = []
@@ -403,10 +361,7 @@ export function sparse_tone(m: Uint8Array, w: number, h: number): sparse_t | nul
     part.push(k)
   }
   if (pos.length < 12) return null
-  // 2. 点ごとに、まわりの点へのずれがすべて乗る、いちばん細かい格子を求める。格子は、横の向き (a, 0) と
-  // もう1つの向き (s, b) で表す (ずれを1つずつ加えて、互除法でまとめる)。
   const keep = new Uint8Array(pos.length)
-  // 模様の点ごとの格子 (a, s, b)。
   const grid = new Int32Array(pos.length * 3)
   let keep_n = 0
   const near: number[] = []
@@ -428,14 +383,12 @@ export function sparse_tone(m: Uint8Array, w: number, h: number): sparse_t | nul
         dx = -dx
         dy = -dy
       }
-      // もう格子に乗っているずれは、とばす。
       if (b && dy % b === 0 && (a ? (dx - dy / b * s) % a === 0 : dx === dy / b * s)) continue
       if (!dy) a = gcd_abs(a, dx)
       else if (!b) {
         s = dx
         b = dy
       } else {
-        // p·b + q·dy = g となる p, q (拡張互除法)。
         let r0 = b
         let r1 = dy
         let p0 = 1
@@ -459,11 +412,9 @@ export function sparse_tone(m: Uint8Array, w: number, h: number): sparse_t | nul
         b = r0
       }
       if (a) s = (s % a + a) % a
-      // 細かすぎる格子 (どの点も乗る) になったら、そこでやめる。
       if (a && b && a * b < 3) break
     }
     if (!a || !b || a * b < 3 || a * b > 36) continue
-    // 点が1列や2列にならんだだけの所 (点線など) は模様とみない。点の広がりの、いちばんせまい向きの分散が 4 以上。
     const count = near.length / 2
     let mx = 0
     let my = 0
@@ -495,8 +446,6 @@ export function sparse_tone(m: Uint8Array, w: number, h: number): sparse_t | nul
     keep_n++
   }
   if (keep_n < 8) return null
-  // ぼかしのうすいはしなど、まわりの点が少なくて確かめられなかった点も、8点以内の模様の点から見て同じ格子に
-  // 乗っていれば、模様の点とする (そこからさらに広げていく)。
   const queue: number[] = []
   for (let d = 0; d < pos.length; d++) if (keep[d]) queue.push(d)
   for (let q = 0; q < queue.length; q++) {
@@ -527,7 +476,6 @@ export function sparse_tone(m: Uint8Array, w: number, h: number): sparse_t | nul
     mark[pos[d]] = 1
     for (let c = list.start[part[d]]; c < list.start[part[d] + 1]; c++) dots[list.cells[c]] = 1
   }
-  // 3. 模様の点のあいだのすきま (12点まで) を埋めた所 (13×13 の四角で広げてから、同じだけけずる)。
   const sum = integral(mark, w, h)
   const wide = new Uint8Array(n)
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (box(sum, w, h, x, y, reach)) wide[y * w + x] = 1
@@ -542,8 +490,6 @@ export function sparse_tone(m: Uint8Array, w: number, h: number): sparse_t | nul
   return { dots, cover }
 }
 
-// 塗りの所の中だけで数えた模様の点の割合 (5×5) を、2回求める (模様の目のくり返しによるむらを消す)。
-// 塗りの所の外は数えないので、塗りのきわでもうすくならない。
 export function tone_level(pattern: Uint8Array, region: Uint8Array, w: number, h: number): Float32Array {
   const n = w * h
   const rs = integral(region, w, h)

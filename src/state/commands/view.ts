@@ -43,8 +43,6 @@ export const view_commands = {
     return fit(g, null)
   },
 
-  // 描くところの大きさが dw・dh だけ変わったとき。合わせた表示のままなら合わせなおし、
-  // 拡大・移動していれば、同じ所が描くところのまんなかに見えるよう、半分だけずらす。
   'view.stage_resized': (g: globals_t, p: { dw: number, dh: number }): number => {
     if (!Number.isFinite(p.dw) || !Number.isFinite(p.dh)) return err_bad
     if (g.view.fit_z === 0 || Math.abs(g.view.z - g.view.fit_z) < 0.001) return fit(g, null)

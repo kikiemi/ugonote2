@@ -12,7 +12,7 @@ import { sfx_play } from '../snd'
 import { dispatch } from '../state/commands/index'
 import { anim_playing } from '../state/commands/play'
 import { st } from '../state/store'
-import { tl_index_at } from './timeline_render'
+import { tl_hold_set, tl_index_at } from './timeline_render'
 import { ctx_show, ctx_show_above, pop_close, pop_is_anchored, pop_toggle } from './overlay'
 import { anim_seek, anim_toggle } from './playback'
 import { last_pointer_type, last_pointer_type_set } from './stage_input'
@@ -21,9 +21,17 @@ import { last_pointer_type, last_pointer_type_set } from './stage_input'
 let fs_root: HTMLElement | null = null
 const fs_edge = 62
 const fs_speed = 17
+const fs_lift_touch_ms = 420
+const fs_fling_min = 0.04
+const fs_fling_decay = 0.997
+
+const fs_idle = 0
+const fs_pressed = 1
+const fs_sliding = 2
+const fs_lifted = 3
+
 type fs_drag_t = {
-  on: number
-  scrolling: number
+  phase: number
   from: number
   to: number
   timer: ReturnType<typeof setTimeout> | 0
@@ -32,6 +40,9 @@ type fs_drag_t = {
   x: number
   y: number
   sl: number
+  vx: number
+  vt: number
+  halted: number
   ghost: HTMLElement | null
   pointer_id: number
   captured: number
@@ -39,8 +50,16 @@ type fs_drag_t = {
   from_id: number
   raf: number
 }
-const fs_drag_idle: fs_drag_t = { on: 0, scrolling: 0, from: -1, to: -1, timer: 0, sx: 0, sy: 0, x: 0, y: 0, sl: 0, ghost: null, pointer_id: -1, captured: 0, touch: 0, from_id: -1, raf: 0 }
+const fs_drag_idle: fs_drag_t = { phase: fs_idle, from: -1, to: -1, timer: 0, sx: 0, sy: 0, x: 0, y: 0, sl: 0, vx: 0, vt: 0, halted: 0, ghost: null, pointer_id: -1, captured: 0, touch: 0, from_id: -1, raf: 0 }
 let fs_drag: fs_drag_t = { ...fs_drag_idle }
+
+type fs_fling_t = {
+  raf: number
+  v: number
+  t: number
+  pos: number
+}
+let fs_fling: fs_fling_t = { raf: 0, v: 0, t: 0, pos: 0 }
 
 function fs_ctx(e: MouseEvent, i: number): void {
   e.preventDefault()
@@ -125,7 +144,6 @@ function tl_more_open(): void {
     return
   }
   pop_close()
-  // 画面に出ているボタンと同じ操作は、メニューに重ねて出さない。
   const shown = (id: string): number => q(id).getClientRects().length ? 1 : 0
   const items = [
     ...(shown('loop_btn') ? [] : [{ label: tr(g.doc.loop ? 'ループを解除' : 'ループ再生'), icon: 'loop', fn: loop_toggle }]),
@@ -147,8 +165,46 @@ function tl_more_open(): void {
   ctx_show_above(button, items)
 }
 
+function fs_fling_stop(): number {
+  if (!fs_fling.raf) return 0
+  cancelAnimationFrame(fs_fling.raf)
+  fs_fling.raf = 0
+  tl_hold_set(0)
+  return 1
+}
+
+function fs_fling_step(now: number): void {
+  const fs = fs_root
+  fs_fling.raf = 0
+  if (!fs) {
+    tl_hold_set(0)
+    return
+  }
+  const dt = Math.min(48, Math.max(0, now - fs_fling.t))
+  fs_fling.t = now
+  const max = Math.max(0, fs.scrollWidth - fs.clientWidth)
+  fs_fling.pos = clamp(fs_fling.pos - fs_fling.v * dt, 0, max)
+  fs.scrollLeft = fs_fling.pos
+  fs_fling.v *= Math.pow(fs_fling_decay, dt)
+  if (Math.abs(fs_fling.v) < fs_fling_min || fs_fling.pos <= 0 || fs_fling.pos >= max) {
+    tl_hold_set(0)
+    return
+  }
+  fs_fling.raf = requestAnimationFrame(fs_fling_step)
+}
+
+function fs_fling_start(v: number): void {
+  const fs = fs_root
+  if (!fs || Math.abs(v) < fs_fling_min * 3) return
+  fs_fling.v = v
+  fs_fling.t = performance.now()
+  fs_fling.pos = fs.scrollLeft
+  tl_hold_set(1)
+  fs_fling.raf = requestAnimationFrame(fs_fling_step)
+}
+
 export function fs_drag_clear(): void {
-  if (fs_drag.pointer_id < 0 && !fs_drag.timer && !fs_drag.ghost && !fs_drag.scrolling) return
+  if (fs_drag.phase === fs_idle && fs_drag.pointer_id < 0 && !fs_drag.timer && !fs_drag.ghost) return
   if (fs_drag.timer) clearTimeout(fs_drag.timer)
   if (fs_drag.raf) cancelAnimationFrame(fs_drag.raf)
   const fs = fs_root
@@ -163,6 +219,7 @@ export function fs_drag_clear(): void {
   if (fs_drag.ghost) fs_drag.ghost.remove()
   fs_drag = { ...fs_drag_idle }
   if (fs && captured && pointer_id >= 0) pointer_release(fs, pointer_id)
+  tl_hold_set(fs_fling.raf ? 1 : 0)
 }
 
 function fs_cell_index(cell: HTMLElement | null): number {
@@ -176,10 +233,11 @@ function fs_cell_index(cell: HTMLElement | null): number {
 function fs_marks(): void {
   const fs = fs_root
   if (!fs) return
+  const lifted_on = fs_drag.phase === fs_lifted
   for (const cell of fs.querySelectorAll<HTMLElement>('.fcell')) {
     const index = fs_cell_index(cell)
-    const lifted = fs_drag.on === 1 && index >= 0 && st().doc.frames[index]?.id === fs_drag.from_id
-    const dropped = fs_drag.on === 1 && index >= 0 && index === fs_drag.to && index !== fs_drag.from
+    const lifted = lifted_on && index >= 0 && st().doc.frames[index]?.id === fs_drag.from_id
+    const dropped = lifted_on && index >= 0 && index === fs_drag.to && index !== fs_drag.from
     cell.classList.toggle('lift', lifted)
     cell.classList.toggle('drop', dropped)
   }
@@ -199,7 +257,7 @@ function fs_hover(): void {
 function fs_autoscroll(): void {
   fs_drag.raf = 0
   const fs = fs_root
-  if (!fs || !fs_drag.on) return
+  if (!fs || fs_drag.phase !== fs_lifted) return
   const max = fs.scrollWidth - fs.clientWidth
   if (max > 0) {
     const r = fs.getBoundingClientRect()
@@ -208,11 +266,7 @@ function fs_autoscroll(): void {
     let dx = 0
     if (left < fs_edge) dx = -Math.ceil(((fs_edge - Math.max(left, -fs_edge)) / fs_edge) * fs_speed)
     else if (right < fs_edge) dx = Math.ceil(((fs_edge - Math.max(right, -fs_edge)) / fs_edge) * fs_speed)
-    if (dx) {
-      const before = fs.scrollLeft
-      fs.scrollLeft = clamp(before + dx, 0, max)
-      if (fs.scrollLeft !== before) fs_drag.sl = fs.scrollLeft
-    }
+    if (dx) fs.scrollLeft = clamp(fs.scrollLeft + dx, 0, max)
   }
   fs_hover()
   fs_drag.raf = requestAnimationFrame(fs_autoscroll)
@@ -226,7 +280,7 @@ function fs_drag_begin(): void {
   }
   fs_drag.from = from
   fs_drag.timer = 0
-  fs_drag.on = 1
+  fs_drag.phase = fs_lifted
   const canvas = thumb_get(from, 1)
   const ghost = el('div', '', '')
   ghost.id = 'fs_ghost'
@@ -246,31 +300,40 @@ function fs_drag_begin(): void {
 }
 
 function fs_drag_track(x: number, y: number): void {
-  if (!fs_drag.on) {
-    const fs = fs_root
-    if (fs && fs.scrollLeft !== fs_drag.sl) {
-      fs_drag_clear()
-      return
-    }
-    if (Math.hypot(x - fs_drag.sx, y - fs_drag.sy) > drag_slop) fs_drag_clear()
-    return
-  }
   fs_drag.x = x
   fs_drag.y = y
   fs_ghost_place()
   fs_hover()
 }
 
-function fs_drag_finish(canceled: number): void {
+function fs_slide(fs: HTMLElement, x: number, t: number): void {
+  const dt = t - fs_drag.vt
+  if (dt > 0) {
+    const v = (x - fs_drag.x) / dt
+    fs_drag.vx = dt > 100 ? v : fs_drag.vx * 0.3 + v * 0.7
+    fs_drag.vt = t
+  }
+  fs_drag.x = x
+  fs.scrollLeft = clamp(fs_drag.sl - (x - fs_drag.sx), 0, Math.max(0, fs.scrollWidth - fs.clientWidth))
+}
+
+function fs_drag_finish(canceled: number, t: number): void {
   const id = fs_drag.from_id
   const to = fs_drag.to
-  const was_drag = fs_drag.on
-  const scrolling = fs_drag.scrolling
+  const phase = fs_drag.phase
+  const halted = fs_drag.halted
+  const touch = fs_drag.touch
+  const v = t - fs_drag.vt > 80 ? 0 : fs_drag.vx
   fs_drag_clear()
-  if (canceled || scrolling) return
+  if (canceled) return
+  if (phase === fs_sliding) {
+    if (touch) fs_fling_start(v)
+    return
+  }
+  if (halted || id < 0) return
   const from = st().doc.frames.findIndex(frame => frame.id === id)
   if (from < 0) return
-  if (was_drag) {
+  if (phase === fs_lifted) {
     if (to !== from) dispatch('frame.move', { a: from, b: to })
     return
   }
@@ -284,26 +347,24 @@ function fs_drag_finish(canceled: number): void {
   }
 }
 
-function fs_press(fs: HTMLElement, cell: HTMLElement, x: number, y: number): number {
+function fs_press(fs: HTMLElement, cell: HTMLElement | null, x: number, y: number, t: number): void {
   const from = fs_cell_index(cell)
-  if (from < 0) return 0
-  fs_drag.from = from
-  fs_drag.from_id = st().doc.frames[from].id
-  fs_drag.to = from
-  fs_drag.on = 0
-  fs_drag.scrolling = 0
+  const frame = from >= 0 ? st().doc.frames[from] : undefined
+  fs_drag.from = frame ? from : -1
+  fs_drag.from_id = frame ? frame.id : -1
+  fs_drag.to = fs_drag.from
+  fs_drag.phase = fs_pressed
   fs_drag.sx = x
   fs_drag.sy = y
   fs_drag.x = x
   fs_drag.y = y
   fs_drag.sl = fs.scrollLeft
-  return 1
+  fs_drag.vx = 0
+  fs_drag.vt = t
 }
 
 function fs_closest_cell(node: EventTarget | null): HTMLElement | null {
-  const target = node as HTMLElement | null
-  if (!target || typeof target.closest !== 'function') return null
-  return target.closest('.fcell') as HTMLElement | null
+  return node instanceof Element ? node.closest<HTMLElement>('.fcell') : null
 }
 
 export function fs_pointer(fs: HTMLElement): void {
@@ -317,53 +378,49 @@ export function fs_pointer(fs: HTMLElement): void {
   fs.addEventListener('pointerdown', e => {
     last_pointer_type_set(e.pointerType)
     if (e.button !== 0 || touches.size > 1) return
-    const cell = fs_closest_cell(e.target)
-    if (!cell) return
     e.preventDefault()
+    const halted = fs_fling_stop()
     fs_drag_clear()
-    if (!fs_press(fs, cell, e.clientX, e.clientY)) return
+    fs_press(fs, fs_closest_cell(e.target), e.clientX, e.clientY, e.timeStamp)
+    fs_drag.halted = halted
     fs_drag.pointer_id = e.pointerId
     fs_drag.touch = e.pointerType === 'touch' ? 1 : 0
     fs_drag.captured = pointer_capture(fs, e.pointerId)
+    tl_hold_set(1)
+    if (fs_drag.from < 0) return
     const id = fs_drag.from_id
     fs_drag.timer = setTimeout(() => {
-      if (fs_drag.pointer_id !== e.pointerId || fs_drag.from_id !== id) return
-      if (fs.scrollLeft !== fs_drag.sl) {
-        fs_drag_clear()
-        return
-      }
+      fs_drag.timer = 0
+      if (fs_drag.pointer_id !== e.pointerId || fs_drag.from_id !== id || fs_drag.phase !== fs_pressed) return
       fs_drag_begin()
-    }, longpress_ms)
+    }, fs_drag.touch ? fs_lift_touch_ms : longpress_ms)
   })
-  // 押してすぐ動かすとスライド (コマは選ばない)、長押ししてから動かすとコマの並べかえ。
-  // 指のスライドは画面の標準のスクロールにまかせ、マウス・ペンはここで動かす。
   const move = (e: PointerEvent): void => {
-    if (e.pointerId !== fs_drag.pointer_id || fs_drag.from < 0) return
-    if (fs_drag.on) {
-      if (e.cancelable) e.preventDefault()
+    if (e.pointerId !== fs_drag.pointer_id || fs_drag.phase === fs_idle) return
+    if (e.cancelable) e.preventDefault()
+    if (fs_drag.phase === fs_lifted) {
       fs_drag_track(e.clientX, e.clientY)
       return
     }
-    const dx = e.clientX - fs_drag.sx
-    const dy = e.clientY - fs_drag.sy
-    if (!fs_drag.scrolling && Math.hypot(dx, dy) > drag_slop) {
+    if (fs_drag.phase === fs_pressed) {
+      if (Math.hypot(e.clientX - fs_drag.sx, e.clientY - fs_drag.sy) <= drag_slop) return
       if (fs_drag.timer) clearTimeout(fs_drag.timer)
       fs_drag.timer = 0
-      fs_drag.scrolling = 1
+      fs_drag.phase = fs_sliding
     }
-    if (fs_drag.scrolling && !fs_drag.touch) fs.scrollLeft = clamp(fs_drag.sl - dx, 0, Math.max(0, fs.scrollWidth - fs.clientWidth))
+    fs_slide(fs, e.clientX, e.timeStamp)
   }
   const finish = (e: PointerEvent): void => {
     touches.delete(e.pointerId)
-    if (e.pointerId !== fs_drag.pointer_id || fs_drag.from < 0) return
+    if (e.pointerId !== fs_drag.pointer_id || fs_drag.phase === fs_idle) return
     if (e.cancelable) e.preventDefault()
-    if (fs_drag.on) fs_drag_track(e.clientX, e.clientY)
+    if (fs_drag.phase === fs_lifted) fs_drag_track(e.clientX, e.clientY)
     const rect = fs.getBoundingClientRect()
     const outside = e.clientX < rect.left || e.clientX >= rect.right || e.clientY < rect.top || e.clientY >= rect.bottom
-    fs_drag_finish(e.type === 'pointercancel' || outside ? 1 : 0)
+    fs_drag_finish(e.type === 'pointercancel' || (outside && fs_drag.phase !== fs_sliding) ? 1 : 0, e.timeStamp)
   }
   const lost = (e: PointerEvent): void => {
-    if (e.pointerId === fs_drag.pointer_id && fs_drag.from >= 0) fs_drag_clear()
+    if (e.pointerId === fs_drag.pointer_id && fs_drag.phase !== fs_idle) fs_drag_clear()
   }
   const pointer_out = (e: PointerEvent): void => {
     if (e.pointerId !== fs_drag.pointer_id || e.relatedTarget !== null || fs_drag.captured) return
@@ -375,12 +432,15 @@ export function fs_pointer(fs: HTMLElement): void {
   window.addEventListener('pointerout', pointer_out, { capture: true })
   window.addEventListener('blur', () => {
     touches.clear()
+    fs_fling_stop()
     fs_drag_clear()
   })
   fs.addEventListener('lostpointercapture', lost)
-  // 並べかえているあいだは、指を動かしても一覧がスクロールしないようにする。
+  fs.addEventListener('touchstart', e => {
+    if (e.touches.length === 1 && e.cancelable) e.preventDefault()
+  }, { passive: false })
   fs.addEventListener('touchmove', e => {
-    if (fs_drag.on && e.cancelable) e.preventDefault()
+    if (e.cancelable) e.preventDefault()
   }, { passive: false })
   fs.addEventListener('contextmenu', e => {
     const cell = fs_closest_cell(e.target)
@@ -391,6 +451,7 @@ export function fs_pointer(fs: HTMLElement): void {
     e.preventDefault()
   })
   fs.addEventListener('wheel', e => {
+    fs_fling_stop()
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
       e.preventDefault()
       fs.scrollLeft += e.deltaY
@@ -431,7 +492,6 @@ export function tl_events(): void {
   q<HTMLInputElement>('fps_range').addEventListener('input', e => {
     dispatch('doc.set_fps_idx', Number((e.target as HTMLInputElement).value))
   })
-  // スライダーを動かしているあいだの変化は、1回の「もどす」でもどるようにまとめる。
   q<HTMLInputElement>('hold_range').addEventListener('input', e => {
     const cur = g.doc.cur
     dispatch('frame.set_hold_range', { a: cur, b: cur, hold: Number((e.target as HTMLInputElement).value), merge: 1 })

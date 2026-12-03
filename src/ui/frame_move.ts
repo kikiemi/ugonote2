@@ -4,8 +4,6 @@ import { flo_render, transform_frame_draw } from '../sel'
 import { st } from '../state/store'
 import { tf_begin, tf_cancel, tf_commit, tf_preview } from '../tool'
 
-// コマ全体をうごかす (「うごかす」の画面を開いているあいだ)。
-// 紙の上をドラッグで移動、角のつまみで拡大・縮小、上の丸いつまみで回転、2本指でひろげる・ひねる、ホイールで拡大・縮小。
 
 type pose_t = { dx: number, dy: number, deg: number, scale: number }
 type point_t = [number, number]
@@ -24,7 +22,6 @@ export function frame_move_on(): number {
   return on
 }
 
-// layer が -1 のときは、すべてのレイヤーをいっしょにうごかす。
 export function frame_move_start(target: number): void {
   frame_move_cancel()
   tf_begin(target)
@@ -73,7 +70,6 @@ export function frame_move_wheel(factor: number): void {
   apply()
 }
 
-// 1本の指・マウスでつまむ。つまみの上なら拡大・縮小か回転、それ以外は移動。
 export function frame_move_down(bx: number, by: number): void {
   pinch = null
   drag = { kind: hit(bx, by), at: [bx, by], from: { ...pose } }
@@ -95,7 +91,6 @@ export function frame_move_drag(bx: number, by: number, snap: boolean): void {
   apply()
 }
 
-// 2本指。はじめに begin で今の形をおぼえ、そこからのひろがり・ひねり・ずれを足す。
 export function frame_move_pinch(a: point_t, b: point_t, begin: boolean): void {
   const mid: point_t = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
   const dist = Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1]))
@@ -134,7 +129,6 @@ function center(p: pose_t): point_t {
   return [g.doc.w / 2 + p.dx, g.doc.h / 2 + p.dy]
 }
 
-// 紙の四すみと、回転のつまみ。
 function frame_shape(): { corners: number[], rotate: point_t } {
   const g = st()
   const [cx, cy] = center(pose)

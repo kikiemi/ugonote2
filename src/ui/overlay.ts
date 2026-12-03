@@ -41,7 +41,6 @@ export function pop_close(): void {
 }
 
 export function pop_open(id: string, anchor: HTMLElement): void {
-  // 道具の設定から色を開いたときだけ、色の画面に「設定へもどる」を出す。
   if (id === 'pop_color') q('color_back').hidden = !anchor.closest('#pop_tool')
   if (anchor.closest('#rail')) anchor = q(id === 'pop_color' ? 'dock_color' : id === 'pop_tool' ? 'dock_settings' : 'dock_more')
   else if (anchor.closest('.pop')) anchor = q(id === 'pop_paper' || id === 'pop_color' ? 'dock_color' : id === 'pop_tool' ? 'dock_settings' : 'dock_more')
@@ -58,7 +57,6 @@ export function pop_open(id: string, anchor: HTMLElement): void {
 
 }
 
-// 道具の設定は、開いたボタンの種類 (道具・道具設定・図形) が同じときだけ、もう一度押すと閉じる。
 const pop_tool_groups: Record<string, string> = { dock_settings: 'settings', dock_shape: 'shape', tl_shape_more: 'shape' }
 
 export function pop_toggle(id: string, anchor: HTMLElement): void {

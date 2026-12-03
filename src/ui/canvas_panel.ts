@@ -1,8 +1,10 @@
 import { report_warning } from '../diagnostics'
 import { q, toast } from '../dom'
-import { reso_size } from '../h'
+import { mode_normal, reso_size } from '../h'
+import { mode_of_res } from '../mode'
 import { dispatch } from '../state/commands/index'
 import { st } from '../state/store'
+import { mode_switch_ask } from './mode_panel'
 import { project_rebuild } from './project_rebuild'
 import { modal_confirm } from './modal'
 
@@ -11,6 +13,11 @@ export function apply_canvas(): void {
   const ratio = q<HTMLSelectElement>('ratio_sel').value
   const res = q<HTMLSelectElement>('reso_sel').value
   const s = ratio === 'free' && res === 'free' ? { w: g.doc.w, h: g.doc.h } : reso_size(ratio, res)
+  const mode = ratio === 'free' ? mode_normal : mode_of_res(res)
+  if (mode !== g.doc.mode) {
+    mode_switch_ask(mode)
+    return
+  }
   if (s.w === g.doc.w && s.h === g.doc.h && ratio === g.doc.ratio && res === g.doc.res) {
     toast('いまと同じサイズです')
     return

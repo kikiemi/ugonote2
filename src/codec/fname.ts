@@ -1,7 +1,6 @@
 const kwz_b32 = 'cwmfjordvegbalksnthpyxquiz012345'
 const nintendo_epoch_unix = 946684800
 
-// 実機は本体の時計 (その土地の時刻) を 2000/1/1 0:00 からの秒数で書く。読むときは逆に戻す。
 export function nintendo_ts_from_unix(unix_sec: number): number {
   const local = Math.floor(unix_sec) - new Date(Math.floor(unix_sec) * 1000).getTimezoneOffset() * 60
   const t = local - nintendo_epoch_unix

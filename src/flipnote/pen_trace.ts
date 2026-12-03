@@ -1,21 +1,14 @@
-// うごメモの線を、通常モードのペンで描いた線にするために、点の集まりから「線の中心のすじ」と太さを読みとる。
-// 太さ 5 点以上のぬりつぶした形 (ベタ・太い字など) は形のまま残し、それより細い所だけをすじにする。
 
 import { stable_order } from './bitmap'
 
-// pts: 中心のすじ (x, y のくり返し)。tips: ほかの線につながっていない、線のはし (1 が始まり、2 が終わり)。
 export type pen_line_t = { pts: number[], width: number, closed: number, tips: number }
 
-// thick_split の結果。thick は形のまま描く所、thin はペンの線にする所。
 export type split_t = { thick: Uint8Array, thin: Uint8Array }
 
-// 8 方向のとなり (上から時計まわり)。
 const nx = Int8Array.of(0, 1, 1, 1, 0, -1, -1, -1)
 const ny = Int8Array.of(-1, -1, 0, 1, 1, 1, 0, -1)
-// すじをたどるとき、となりを見る順 (たてよこを先に)。
 const step_order = Int8Array.of(0, 2, 4, 6, 1, 3, 5, 7)
 
-// 点からいちばん近いすきままでの近さ (縦横 3・ななめ 4 で数える)。ふちの点が 3。
 function chamfer(m: Uint8Array, w: number, h: number): Uint16Array {
   const d = new Uint16Array(w * h)
   const far = 60000
@@ -43,7 +36,6 @@ function chamfer(m: Uint8Array, w: number, h: number): Uint16Array {
   return d
 }
 
-// m の点のうち from の点から steps 歩 (ななめも1歩) 以内の点。
 function grow(from: Uint8Array, m: Uint8Array, w: number, h: number, steps: number): Uint8Array {
   let cur = from.slice()
   for (let s = 0; s < steps; s++) {
@@ -67,12 +59,6 @@ function grow(from: Uint8Array, m: Uint8Array, w: number, h: number, steps: numb
   return cur
 }
 
-// 太い形 (幅 5 点以上) と細い線に分ける。
-// 細い所でも、すじの長さが 12 点に満たない小さなもの (目・口・はなの形など) と、幅 3 点ほどの太めの線 (面積を、すじの長さで
-// わって 2.6 以上。太いペンで書いた字など) は形のまま残す (ペンの線と形のつぎはぎになって、でこぼこに見えないように)。
-// ただし、ななめにだけつながった1点の幅の短い線は、線にする。
-// 太い形につながった細い所は、長い細い線 (すじが 40 点以上で、幅 3.5 点まで) だけを線にし、短いものや太めの所は形に入れる
-// (筆で書いた太い字のはらいなどが、形とペンの線のつぎはぎになって、くずれて見えないように)。
 export function thick_split(m: Uint8Array, w: number, h: number): split_t {
   const n = w * h
   const d = chamfer(m, w, h)
@@ -119,8 +105,6 @@ export function thick_split(m: Uint8Array, w: number, h: number): split_t {
       }
     }
     if (length >= 12 && cells.length / (span + 1) < 2.6 && (!touch || length >= 40 && cells.length / length <= 3.5)) continue
-    // 短くても、1点の幅で、ほとんど (2/3 以上) の点がななめにだけつながった線 (点々のペンで書いた字の短い線など) は線にする
-    // (形のまま描くと、点のゆれがぎざぎざに残る)。
     if (!touch && length >= 5 && cells.length <= length + 1 && slant * 3 >= cells.length * 2) continue
     for (let c = 0; c < cells.length; c++) {
       thin[cells[c]] = 0
@@ -130,13 +114,10 @@ export function thick_split(m: Uint8Array, w: number, h: number): split_t {
   return { thick, thin }
 }
 
-// (x, y) の点の値 (絵の外は 0)。
 function px_at(m: Uint8Array, w: number, h: number, x: number, y: number): number {
   return x >= 0 && y >= 0 && x < w && y < h ? m[y * w + x] : 0
 }
 
-// すじの点 (x, y) から、右・下・右下・左下のとなりのすじの点までの長さの和 (すじの長さを、ななめは 1.4 として数える)。
-// 角の三角 (たてよこでもつながっている所) のななめは数えない。
 function bone_step(bone: Uint8Array, w: number, h: number, x: number, y: number): number {
   const right = px_at(bone, w, h, x + 1, y) === 1
   const below = px_at(bone, w, h, x, y + 1) === 1
@@ -146,7 +127,6 @@ function bone_step(bone: Uint8Array, w: number, h: number, x: number, y: number)
   return sum
 }
 
-// 細い線を1点の幅まで削る (Zhang-Suen の方法)。つながりと線のはしは残る。
 function skeleton(m: Uint8Array, w: number, h: number): Uint8Array {
   const s = m.slice()
   const kill: number[] = []
@@ -180,13 +160,10 @@ function skeleton(m: Uint8Array, w: number, h: number): Uint8Array {
   return s
 }
 
-// すじの点 i が、はしか分かれ目 (となりのすじの点が 2 つでない所) か。
 function is_node(s: Uint8Array, count: Uint8Array, i: number): boolean {
   return s[i] === 1 && count[i] !== 2
 }
 
-// cur のつぎに進むすじの点 (なければ -1)。たてよこのとなりを先に見る (ななめの近道で角を落とさないように)。
-// loop が 0 なら、はしか分かれ目に出たらそこで止まる (その点を返す)。
 function next_step(s: Uint8Array, count: Uint8Array, seen: Uint8Array, w: number, h: number, cur: number, prev: number, loop: number): number {
   const x = cur % w
   const y = (cur - x) / w
@@ -204,9 +181,6 @@ function next_step(s: Uint8Array, count: Uint8Array, seen: Uint8Array, w: number
   return pick
 }
 
-// 細い線を、中心のすじ (点の中心を通る折れ線) と太さの組にする。
-// すじは、はし・分かれ目でくぎって1本ずつにし、分かれ目から出る短いひげは捨てる。
-// 太さは、そのすじにいちばん近い点の数 (面積) をすじの長さでわって求める。
 export function pen_lines(thin: Uint8Array, w: number, h: number): pen_line_t[] {
   const n = w * h
   const s = skeleton(thin, w, h)
@@ -258,7 +232,6 @@ export function pen_lines(thin: Uint8Array, w: number, h: number): pen_line_t[] 
       paths.push(path)
     }
   }
-  // 分かれ目もはしもない輪は、ひとまわりたどる。
   for (let i = 0; i < n; i++) {
     if (!s[i] || seen[i] || is_node(s, count, i)) continue
     const path = [i]
@@ -274,7 +247,6 @@ export function pen_lines(thin: Uint8Array, w: number, h: number): pen_line_t[] 
     path.push(i)
     paths.push(path)
   }
-  // 太さをはかるため、細い線の点をいちばん近いすじに分ける。
   const owner = new Int32Array(n).fill(-1)
   let queue: number[] = []
   for (let k = 0; k < paths.length; k++) {
@@ -306,8 +278,6 @@ export function pen_lines(thin: Uint8Array, w: number, h: number): pen_line_t[] 
     }
     queue = next
   }
-  // 太さは、その色の線でいちばん多い太さにそろえる (分かれ目でくぎった線ごとに太さがばらつかないように)。
-  // かけ離れた太さの線だけは、その線の太さ (整数) で引く。
   const raw_length = new Float64Array(paths.length)
   const raw_width = new Float64Array(paths.length)
   for (let k = 0; k < paths.length; k++) {
@@ -321,7 +291,6 @@ export function pen_lines(thin: Uint8Array, w: number, h: number): pen_line_t[] 
     raw_length[k] = length
     raw_width[k] = length < 1 ? 2 * Math.sqrt(area[k] / Math.PI) : area[k] / (length + 1)
   }
-  // 4 点以上の長さの線を、太さの細い順にならべ、長さの合計の半分に届いた所の太さを、ふつうの太さとする。
   const long: number[] = []
   const long_width: number[] = []
   for (let k = 0; k < paths.length; k++) {
@@ -352,10 +321,7 @@ export function pen_lines(thin: Uint8Array, w: number, h: number): pen_line_t[] 
       pts.push(x + 0.5, y + 0.5)
     }
     const guess = raw_width[k]
-    // 分かれ目のあいだの短いすじ (長さが 4 点か、ふつうの太さの 3 倍まで) は、まわりの点を多く受けもつので太さを大きく見つもりがち。
-    // その色の線のふつうの太さで引く (太く見つもると、分かれ目に丸いこぶができる)。
     const width = common && (Math.abs(guess - common) <= 0.75 || raw_length[k] < Math.max(4, common * 3)) ? common : Math.min(5, Math.max(1, guess))
-    // 分かれ目から出る、太さより短いひげは捨てる (細らせたときにできる、元の絵にない小さな枝)。
     const a = path[0]
     const b = path[path.length - 1]
     const spur = path.length > 1 && (count[a] === 1) !== (count[b] === 1) && length < width * 1.5
@@ -372,8 +338,6 @@ export function pen_lines(thin: Uint8Array, w: number, h: number): pen_line_t[] 
   return out
 }
 
-// 1点ずつ左右にゆれる、ななめにだけつながった線 (点々のペンで書いた線など) のゆれを、まっすぐにならす。
-// 前後へのななめの1歩がたがいに直角な点 (ゆれの山) だけを、前後の点との [1 2 1] の平均にする。
 function unzig(pts: number[]): void {
   const count = pts.length / 2
   const src = pts.slice()
@@ -388,9 +352,6 @@ function unzig(pts: number[]): void {
   }
 }
 
-// すじを、急に曲がる角 (前後 3 点の向きが 70° 以上かわる所) で切りわける。ペンの線は角をまるくけずるので、
-// 角でつないだまま引くと角の点がこぼれ、こぼれた所がこぶになって描きたされてしまう。切りわけて、それぞれの
-// まるいはしで角をおおう。
 function split_corners(pts: number[], closed: number): number[][] {
   const count = pts.length / 2
   const out: number[][] = []
@@ -423,7 +384,6 @@ function split_corners(pts: number[], closed: number): number[][] {
     out.push(pts.slice(from * 2, cuts[c] * 2 + 2))
     from = cuts[c]
   }
-  // 輪は、最初と最後の切れはしをつなぐ (輪の始まりは角とはかぎらないため)。
   if (closed && out.length > 1) {
     const joined = out.pop()!
     for (let p = 2; p < out[0].length; p++) joined.push(out[0][p])

@@ -65,7 +65,6 @@
   color: var(--acc);
 }
 
-/* 確認などの小さい画面も、シートと同じく見出しと下のボタンを線で区切る。 */
 .mbox > .mhead:first-child {
   min-height: 56px;
   margin: calc(-1 * var(--mpad)) calc(-1 * var(--mpad)) 14px;
@@ -399,7 +398,6 @@
   }
 }
 
-/* うごメモ作品を開く画面の、なめらかにするもののチェック (AI で整えるかは、そのチェックの右はしに小さく置く)。 */
 .flip_opts {
   display: flex;
   flex-direction: column;

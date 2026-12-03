@@ -1,6 +1,5 @@
 import { menu_action } from './parts'
 
-// 便利機能の一覧。行は「アイコン・名前・ひとこと」。AI制作支援はノーマルモードだけに出す (sync.ts)。
 export function convenience_html(): string {
   return `<section class="opt">
     <div class="opt_head"><b>うごき・つなぎ</b></div>

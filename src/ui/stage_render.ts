@@ -44,8 +44,6 @@ export function r_stage(): void {
   const sx = cvs[0].getContext('2d') as CanvasRenderingContext2D
   const playing = anim_playing()
   const frame = g.doc.frames[anim_playhead()]
-  // Keep the last complete image until asynchronous video decoding finishes.
-  // Queue the visible frame before prefetching the next one.
   const ready = pixel_source_ready(frame)
   if (!ready) void pixel_source_prepare(frame).catch(() => {})
   if (playing) {

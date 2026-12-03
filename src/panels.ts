@@ -1,9 +1,9 @@
 import { report_warning } from './diagnostics'
-import { lang_set, lang_saved } from './lang'
+import { lang_set, lang_saved, tr } from './lang'
 import { esc, q, toast } from './dom'
-import { d_all, d_sound, l_p, mode_normal, reso_size } from './h'
+import { d_all, d_sound, l_p, mode_dsi, mode_normal, reso_size } from './h'
 import { file_pick } from './lib'
-import { layer_name, mode_allows_layer_alpha } from './mode'
+import { layer_name, mode_allows_layer_alpha, mode_of_res } from './mode'
 import { pref_theme_toggle, pref_uisfx_toggle, pref_hide_controls_toggle } from './prefs'
 import { snd_bgm_preview, snd_recording, snd_se_preview, snd_stop_all, sfx_play } from './snd'
 import { dispatch } from './state/commands/index'
@@ -125,7 +125,6 @@ export function panels_mount(): void {
     dispatch('doc.set_paper', (e.target as HTMLInputElement).value)
   })
   q<HTMLInputElement>('paper_custom').addEventListener('input', e => dispatch('doc.set_paper', (e.target as HTMLInputElement).value))
-  // 紙の色をえらぶ。紙のいろの画面では、えらんでいる色をもう一度押したら閉じる。
   for (const id of ['paper_choices', 'paper_sw']) {
     q(id).addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-paper]')
@@ -139,7 +138,8 @@ export function panels_mount(): void {
   const reso_sel = q<HTMLSelectElement>('reso_sel')
   const size_update = () => {
     const s2 = reso_size(ratio_sel.value, reso_sel.value)
-    q('size_now').textContent = '→ ' + s2.w + '×' + s2.h
+    const mode = mode_of_res(reso_sel.value)
+    q('size_now').textContent = '→ ' + s2.w + '×' + s2.h + (mode === mode_normal ? '' : ' ・ ' + tr(mode === mode_dsi ? 'うごメモモード' : 'うごメモ3Dモード'))
   }
   ratio_sel.addEventListener('change', () => {
     if (reso_sel.value === 'free') reso_sel.value = 'low'

@@ -59,12 +59,10 @@ function r_tools(): void {
   const settings = q<HTMLButtonElement>('dock_settings')
   settings.disabled = !tool_has_options(g.pen.tool)
   settings.title = tr_line(settings.disabled ? 'この道具には追加の設定はありません' : '選んだ道具の設定')
-  // 色を使う道具だけ、設定の上に「色」を出す (けしごむは色を使わない)。
   q('tool_color_btn').hidden = g.pen.tool === t_eraser
   tool_page_show(undefined, false)
   q('custom_color_options').hidden = m !== mode_normal
   q('pal_tabs').hidden = m !== mode_normal
-  // ノーマルモードだけの機能は、うごメモ系モードでは出さない。
   for (const id of ['mark_btn', 'effect_btn', 'trans_btn', 'shape_marks', 'aid_tools']) q(id).hidden = m !== mode_normal
   const lock = m !== mode_normal
   q('canvas_size_row').hidden = lock
@@ -128,7 +126,6 @@ function r_pen(): void {
   }
   for (const [id, value] of [['paint_normal', 0], ['paint_over', 1]] as const) q(id).setAttribute('aria-pressed', String(p.paint_over === value))
   q('paint_normal').textContent = tr(native ? 'ふつうのペイント' : '塗り重ね')
-  // ケシゴムのもようは「もようの点だけ消す」なので、ふつう・うわがきの切り替えは出さない。
   q('paint_mode').hidden = p.tool === t_eraser || g.doc.mode === mode_dsi && p.tool === t_fill && p.native_paint !== native_paint_bucket
   pat_previews()
   const custom = q<HTMLCanvasElement>('custom_paint_preview')
@@ -254,9 +251,7 @@ function r_dock(): void {
     pressed(button, selected)
   }
   q('dock_chip').style.background = g.pen.color
-  // うごメモ・うごメモ3Dにはドット絵の道具がないので、右メニューから外す (道具箱には残す)。
   q('dock_tool_' + t_pixel).hidden = g.doc.mode !== mode_normal
-  // 図形のボタンは、最後に使った図形の絵にする。
   const shape = shape_tools.includes(t)
   if (shape) shape_memory.tool = t
   const dock_shape = q('dock_shape')

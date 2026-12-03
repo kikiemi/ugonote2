@@ -1,10 +1,3 @@
-// うごくメモ帳3D のタッチ入力の補正 (code.bin の 0x104b9c と 0x1a7200)。
-// 実機はタッチパネルを 4ms ごとに読み、1フレーム (60fps) ぶんずつ2段階で整えてから、ペン・消しゴム・ペイントへ渡す。
-// 1段目: 4点先まで読んでから出す。x は先の4点のどれかが前の値なら前の値のまま、y は次の1点が前の値なら前の値のまま (ぶれ止め)。
-//        離す直前の点には、何点先で離すか (1〜4) を付けておく。
-// 2段目: 前の位置と今の点を混ぜてなめらかにし、前に渡した点から 1.7 以上動いたときだけ渡す。
-//        混ぜる割合は描き始めが 0.5 で、止まっていると 0.6 まで上がり、動くと 0.4 まで下がる。離す直前と画面の端では下げて今の点へ寄せる。
-// 計算はすべて実機と同じ単精度 (Math.fround) で行う。座標は実機の下画面 (320×240、紙は 5〜314, 5〜234) のもの。
 
 export type nt_sample_t = { x: number, y: number, t: number }
 export type nt_point_t = { x: number, y: number, start: number }
@@ -28,20 +21,17 @@ const f_still = f(0.6)
 const f_moving = f(0.4)
 const f_rate = f(0.01)
 const f_gap = f(1.7)
-// 離すまで k 点のときに割合へ掛ける値。
 const f_release = [0.2, 0.5, 0.7, 0.8].map(f)
 
 export function nt_make(): nt_state_t {
   return { pend: [], last: { x: 0, y: 0, t: 0 }, time: -Infinity, hold: 0, sx: 0, sy: 0, a: 0, ox: 0, oy: 0 }
 }
 
-// 1段目。触れていない点は (0, 0) で渡す (実機のタッチパネルの値と同じ)。
 function nt_settle(st: nt_state_t, raw: nt_sample_t[]): nt_out_t[] {
   const got = raw.slice(Math.max(0, raw.length - 7))
   const base = st.pend.length
   for (const s of got) {
     const v = { x: s.x, y: s.y, t: s.t }
-    // 離れた点は、前の点の位置を引き継ぐ (前のフレームから残っている点がないときはそのまま)。
     if (!v.t && base) {
       const p = st.pend[st.pend.length - 1]
       v.x = p.x
@@ -77,8 +67,6 @@ function nt_settle(st: nt_state_t, raw: nt_sample_t[]): nt_out_t[] {
   return out
 }
 
-// 2段目。first は描き始めの印。quirk は ふで (上級ふでばこ) のとき1: 実機は渡す点がないフレームでも、
-// 触れている点の数が奇数なら前に渡した点をもう一度渡す (実機のコードが数と0/1をビットで掛けているため)。
 function nt_smooth(st: nt_state_t, out: nt_out_t[], first: number, now: number, quirk: number): nt_point_t[] {
   if (now - st.time > 100) first = 1
   const s = out.filter(o => o.t)
@@ -117,7 +105,6 @@ function nt_smooth(st: nt_state_t, out: nt_out_t[], first: number, now: number, 
     st.sx = f(f(st.sx * a) + f(s[i].x * b))
     st.sy = f(f(st.sy * a) + f(s[i].y * b))
     let force = (first && i === 0) || (k && i === n - 1) ? 1 : 0
-    // 画面の端の近く (2 < x < 312, 2 < y < 232 の外) では、なめらかにせず今の点をそのまま渡す。
     if (!(st.sx > 2 && st.sx < 312 && st.sy > 2 && st.sy < 232)) {
       force = 1
       st.a = 0
@@ -135,7 +122,6 @@ function nt_smooth(st: nt_state_t, out: nt_out_t[], first: number, now: number, 
   return pts
 }
 
-// 1フレーム分。raw はそのフレームに読んだ点 (古い順)、now は時刻 (ms)。ペンへ渡す点を返す。
 export function nt_frame(st: nt_state_t, raw: nt_sample_t[], now: number, quirk: number): nt_point_t[] {
   const was = st.last.t
   const out = nt_settle(st, raw)
@@ -144,7 +130,6 @@ export function nt_frame(st: nt_state_t, raw: nt_sample_t[], now: number, quirk:
   return nt_smooth(st, out, first, now, quirk)
 }
 
-// ペンを離したあと、触れていた点を出し切るまで (実機で数フレーム) 進める。
 export function nt_flush(st: nt_state_t, now: number, quirk: number, step: number): nt_point_t[] {
   const pts: nt_point_t[] = []
   for (let i = 0; i < 8 && (st.pend.some(p => p.t) || st.last.t || st.hold); i++) {
